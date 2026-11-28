@@ -21,6 +21,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 const node_fs_1 = __importDefault(require("node:fs"));
 const node_path_1 = __importDefault(require("node:path"));
+const project_context_cjs_1 = require("./project-context.cjs");
 const node_child_process_1 = require("node:child_process");
 const frontmatter_fence_cjs_1 = require("./frontmatter-fence.cjs");
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- io.cjs is an export= CommonJS module
@@ -6028,6 +6029,7 @@ function cmdPhaseComplete(cwd, phaseNum, raw) {
         // of here; withPlanningLock releases the lock on the way out and the CLI
         // seam reports `verification_status_invalid`.
         const verificationStatus = readVerificationStatus(phaseFullDir, {
+            ctx: (0, project_context_cjs_1.resolveProjectContext)(cwd),
             runtime: (0, runtime_slash_cjs_1.resolveRuntime)(cwd),
             convention: resolvePhaseIdConvention(cwd),
         });

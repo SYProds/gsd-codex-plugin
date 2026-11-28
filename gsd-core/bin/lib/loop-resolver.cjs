@@ -40,6 +40,7 @@ const { output: coreOutput, error: coreError } = ioMod;
 const verificationMod = require("./verification.cjs");
 const { resolvePhaseArtifactFile } = verificationMod;
 const security_cjs_1 = require("./security.cjs");
+const project_context_cjs_1 = require("./project-context.cjs");
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const configLoaderModule = require("./config-loader.cjs");
 const { loadConfig } = configLoaderModule;
@@ -621,7 +622,7 @@ function cmdLoopRenderHooks(cwd, point, raw, options = {}) {
         // own path argument.
         let safePhaseDir;
         try {
-            safePhaseDir = (0, security_cjs_1.requireSafePath)(afterFingerprintDir, cwd, '--after-fingerprint directory', security_cjs_1.PathAcceptance.AbsoluteInsideRoot);
+            safePhaseDir = (0, project_context_cjs_1.requirePlanningArtifactPath)((0, project_context_cjs_1.resolveProjectContext)(cwd), afterFingerprintDir, '--after-fingerprint directory', security_cjs_1.PathAcceptance.AbsoluteInsideRoot).resolved;
         }
         catch (err) {
             const msg = (err instanceof Error) ? err.message : String(err);

@@ -205,6 +205,11 @@
  *   state record-session               Update session continuity
  *     --stopped-at "..."
  *     [--resume-file path]
+ *     [--session ID] [--role TEXT] [--role-id SLUG]   Also write .planning/sessions/<ID>.json
+ *   state session-resume               Resume this session: record it, repair a legacy paused status, remove its own handoff
+ *     [--session ID] [--role TEXT] [--role-id SLUG] [--action TEXT] [--handoff NAME] [--keep-handoff]
+ *   state sessions                     List handoffs and session records; who owns each (read-only)
+ *     [--session ID] [--role TEXT] [--role-id SLUG]
  *
  * Compound Commands (workflow-specific initialization):
  *   init execute-phase <phase>         All context for execute-phase workflow
@@ -297,30 +302,26 @@ try {
 const { ExitError, runMain, resolveContractVersion } = require('./lib/cli-exit.cjs');
 const io = require('./lib/io.cjs');
 const { error, ERROR_REASON, setJsonErrorMode, output, formatDiagnosticToken, captureStdoutMaybeSync, resolveAtFileOutput } = io;
-const projectRoot = require('./lib/project-root.cjs');
 const { resolveProjectContext, legacyDispatchCwd } = require('./lib/project-context.cjs');
-// Resolve findProjectRoot lazily at call time rather than binding it at module
-// load. It is sourced from project-root.cjs; a call-time lookup is robust
-// against any require/load-ordering edge where the export isn't bound yet
-// when this entrypoint is first required (#604).
-const findProjectRoot = (...args) => projectRoot.findProjectRoot(...args);
 
 // #1754: CLI skew detection — warn (stderr, non-blocking) if this gsd-tools.cjs
 // is NOT the project-local install while a project-local install exists. Catches
 // the shadowing scenario from #1748 (stale global canary shadowing project-local).
-try {
-  const _skew = require('./lib/cli-skew-check.cjs');
-  const _skewRoot = findProjectRoot(process.cwd());
-  if (_skewRoot) {
-    const _skewLocal = path.join(_skewRoot, '.claude', 'gsd-core', 'bin', 'gsd-tools.cjs');
-    const _skewWarn = _skew.checkCliSkew({
+// #6820 (ADR-4908): keyed on the ProjectContext main() resolves once, so `--cwd`
+// and `--project-dir` name the project the check looks in (it used to walk up
+// from process.cwd() at module load).
+function warnOnCliSkew(ctx) {
+  try {
+    const skew = require('./lib/cli-skew-check.cjs');
+    const projectLocal = path.join(ctx.projectRoot, '.claude', 'gsd-core', 'bin', 'gsd-tools.cjs');
+    const warning = skew.checkCliSkew({
       resolvedPath: path.resolve(__filename),
-      projectRoot: _skewRoot,
-      projectLocalExists: fs.existsSync(_skewLocal),
+      projectRoot: ctx.projectRoot,
+      projectLocalExists: fs.existsSync(projectLocal),
     });
-    if (_skewWarn) process.stderr.write(_skewWarn + '\n');
-  }
-} catch { /* advisory — never block */ }
+    if (warning) process.stderr.write(warning + '\n');
+  } catch { /* advisory — never block */ }
+}
 
 const { resolveActiveWorkstream, applyResolvedWorkstreamEnv, peekActiveWorkstream } = require('./lib/active-workstream-store.cjs');
 const { specFor, GLOBAL_FLAGS, CLI_SURFACE } = require('./lib/cli-surface.cjs');
@@ -1266,33 +1267,33 @@ function dispatchOverlayCapabilityCommand({ command, args, cwd, raw, error, load
           // unquoted (multi word msg) invocations from different shells
           const head = firstListFlag !== -1 ? args.slice(0, firstListFlag) : args;
           const message = positionalWords(head, spec).join(' ') || undefined;
-          commands.cmdCommit(cwd, message, parsed.files, raw, parsed.amend, parsed['no-verify'], parsed['files-removed'], ctx);
+          commands.cmdCommit(ctx, message, parsed.files, raw, parsed.amend, parsed['no-verify'], parsed['files-removed']);
   }
 
-  function routeCheckCommit({ args, cwd, raw, error }) {
+  function routeCheckCommit({ args, raw, error, ctx }) {
     parseNamedArgsOrExit(args, specFor('check-commit'), error);
-    commands.cmdCheckCommit(cwd, raw);
+    commands.cmdCheckCommit(ctx, raw);
   }
 
-  function routeCommitDocsGuard({ args, cwd, raw, error }) {
+  function routeCommitDocsGuard({ args, raw, error, ctx }) {
     const subcommand = args[1];
     if (subcommand === 'enable') {
       parseNamedArgsOrExit(args, specFor('commit-docs-guard.enable'), error);
-      commands.cmdCommitDocsGuardEnable(cwd, raw);
+      commands.cmdCommitDocsGuardEnable(ctx, raw);
     } else if (subcommand === 'disable') {
       parseNamedArgsOrExit(args, specFor('commit-docs-guard.disable'), error);
-      commands.cmdCommitDocsGuardDisable(cwd, raw);
+      commands.cmdCommitDocsGuardDisable(ctx, raw);
     } else {
       error('Unknown commit-docs-guard subcommand. Available: enable, disable', ERROR_REASON.SDK_UNKNOWN_COMMAND);
     }
   }
 
-  function routeCommitToSubrepo({ args, cwd, raw, error }) {
+  function routeCommitToSubrepo({ args, raw, error, ctx }) {
     const parsed = parseNamedArgsOrExit(args, specFor('commit-to-subrepo'), error);
-          commands.cmdCommitToSubrepo(cwd, args[1], parsed.files, raw);
+          commands.cmdCommitToSubrepo(ctx, args[1], parsed.files, raw);
   }
 
-  function routePrSubrepo({ args, cwd, raw, error }) {
+  function routePrSubrepo({ args, raw, error, ctx }) {
     // #3884: the commit message is an optional leading positional the caller
           // owns (args[1]); when it is OMITTED, args[1] is itself the first flag
           // (e.g. `--repo`). The spec makes words past the verb free, so a flag's own
@@ -1310,7 +1311,7 @@ function dispatchOverlayCapabilityCommand({ command, args, cwd, raw, error, load
               ERROR_REASON.USAGE,
             );
           }
-          commands.cmdPrSubrepo(cwd, repo, branch, args[1], raw);
+          commands.cmdPrSubrepo(ctx, repo, branch, args[1], raw);
   }
 
   function routeVerifySummary({ args, cwd, raw, error }) {
@@ -1402,11 +1403,12 @@ function dispatchOverlayCapabilityCommand({ command, args, cwd, raw, error, load
     routeEvalCommand({ evalMod, args, cwd, raw, error });
   }
 
-  function routeVerification({ args, cwd, raw, error }) {
+  function routeVerification({ args, cwd, raw, error, ctx }) {
     routeVerificationCommand({
             verification,
             args,
             cwd,
+            ctx,
             raw,
             error,
           });
@@ -4000,12 +4002,12 @@ function dispatchOverlayCapabilityCommand({ command, args, cwd, raw, error, load
           commands.cmdProgressRender(cwd, subcommand, raw);
   }
 
-  function routeUat({ args, cwd, raw, error }) {
+  function routeUat({ args, cwd, raw, error, ctx }) {
     const subcommand = args[1];
           if (subcommand === 'render-checkpoint') {
             const uat = require('./lib/uat.cjs');
             const options = parseNamedArgsOrExit(args, specFor('uat.render-checkpoint'), error);
-            uat.cmdRenderCheckpoint(cwd, options, raw);
+            uat.cmdRenderCheckpoint(ctx, options, raw);
           } else if (subcommand === 'classify-coverage') {
             const coverage = require('./lib/coverage.cjs');
             const options = parseNamedArgsOrExit(args, specFor('uat.classify-coverage'), error);
@@ -4014,16 +4016,16 @@ function dispatchOverlayCapabilityCommand({ command, args, cwd, raw, error, load
             const uat = require('./lib/uat.cjs');
             const uatPath = args[2];
             const options = parseNamedArgsOrExit(args, specFor('uat.complete-session'), error);
-            return uat.cmdUatCompleteSession(cwd, uatPath, { message: options.message }, raw);
+            return uat.cmdUatCompleteSession(ctx, uatPath, { message: options.message }, raw);
           } else {
             error('Unknown uat subcommand. Available: render-checkpoint, classify-coverage, complete-session', ERROR_REASON.SDK_UNKNOWN_COMMAND);
           }
   }
 
-  function routeStats({ args, cwd, raw, error }) {
+  function routeStats({ args, raw, error, ctx }) {
     parseNamedArgsOrExit(args, specFor('stats.json'), error);
     const subcommand = args[1] || 'json';
-          commands.cmdStats(cwd, subcommand, raw);
+          commands.cmdStats(ctx, subcommand, raw);
   }
 
   function routeTodo({ args, cwd, raw, error }) {
@@ -5846,7 +5848,7 @@ const SKIP_ROOT_RESOLUTION = new Set([
   // #2844: verify-summary was previously skipped, leaving relative file-claim
   // paths resolved against the raw process.cwd() — invoking from a subdirectory
   // manufactured "missing files" on an otherwise-correct SUMMARY. It now goes
-  // through findProjectRoot so claims resolve against the project root.
+  // through resolveProjectContext so claims resolve against the project root.
   'template', 'frontmatter', 'detect-custom-files',
   // #1854: restore-custom-files operates on a runtime config dir passed
   // explicitly via --config-dir; it never reads .planning/.
@@ -5867,7 +5869,7 @@ const SKIP_ROOT_RESOLUTION = new Set([
   // invocations that run before .planning/ exists (new-project Step 1).
   'project-instruction-file',
   // #1579: eval.score is pure arithmetic (covered/total + infra weights); it
-  // needs no .planning/ access, so skip the findProjectRoot traversal.
+  // needs no .planning/ access, so skip the resolveProjectContext traversal.
   'eval',
 ]);
 
@@ -6029,9 +6031,9 @@ function main() {
 
   // #3881: --project-dir <path> is a documented (docs/CONFIGURATION.md,
   // "Project-Root Resolution in Multi-Repo Workspaces") explicit override of
-  // the project root. It is idempotent under findProjectRoot's ancestor
+  // the project root. It is idempotent under resolveProjectContext's ancestor
   // walk-up — i.e. it short-circuits the walk-up rather than seeding it —
-  // so it MUST be validated and applied here, before findProjectRoot ever
+  // so it MUST be validated and applied here, before resolveProjectContext ever
   // runs, and its result must skip that call entirely below. A relative
   // value resolves against process.cwd(), matching --cwd's own resolution.
   let projectDirExplicit = false;
@@ -6072,11 +6074,9 @@ function main() {
   const preWorktreeRemapCwd = cwd;
   const ctx = resolveProjectContext(cwd, { explicit: projectDirExplicit ? cwd : null });
   warnIfGitTimedOut(ctx);
-  // #4894: verification derives its root from a phase directory, not `cwd`, so
-  // hand it the validated explicit root. Always (re)set — `null` when the flag is
-  // absent — so a prior in-process main() call can never leak an override.
-  // Deleted in Phase 2 (#6044) when verification takes the context itself.
-  projectRoot.setExplicitProjectRoot(projectDirExplicit ? ctx.projectRoot : null);
+  // #4894/#6820: verification takes `ctx` itself (`ctx.provenance.source` is
+  // `explicit` under `--project-dir`), so there is no module global to set or leak.
+  warnOnCliSkew(ctx);
   // SKIP_ROOT_RESOLUTION commands and workstream resolution keep the value the
   // retired resolveMainWorktreeCwd produced (Phase 2 migrates them to named fields).
   cwd = legacyDispatchCwd(ctx, cwd);

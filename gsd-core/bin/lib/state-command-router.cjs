@@ -19,11 +19,13 @@ const command_aliases_cjs_1 = require("./command-aliases.cjs");
 const cjsCommandRouterAdapter = require("./cjs-command-router-adapter.cjs");
 const { routeHubCommandFamily } = cjsCommandRouterAdapter;
 const command_arg_projection_cjs_1 = require("./command-arg-projection.cjs");
+const cli_surface_cjs_1 = require("./cli-surface.cjs");
 // ─── Types ────────────────────────────────────────────────────────────────────
 // Helper: extract string-only named arg value (value flags never return boolean).
+// A registry spec may declare a repeatable flag (a list), which no state verb uses: undefined, like a switch.
 function strArg(opts, key) {
     const v = opts[key];
-    if (typeof v === 'boolean')
+    if (typeof v === 'boolean' || Array.isArray(v))
         return undefined;
     return v;
 }
@@ -138,11 +140,36 @@ function routeStateCommand({ state, args, cwd, raw, error }) {
             },
             'resolve-blocker': () => state.cmdStateResolveBlocker(cwd, strArg((0, command_arg_projection_cjs_1.parseNamedArgsOrExit)(args, { valueFlags: ['text'], positionals: 2 }, error), 'text'), raw),
             'record-session': () => {
-                const a = (0, command_arg_projection_cjs_1.parseNamedArgsOrExit)(args, { valueFlags: ['stopped-at', 'resume-file'], positionals: 2 }, error);
+                const a = (0, command_arg_projection_cjs_1.parseNamedArgsOrExit)(args, { valueFlags: ['stopped-at', 'resume-file', 'session', 'role', 'role-id'], positionals: 2 }, error);
                 // Pass resume_file as-is (undefined when --resume-file was not provided) so
                 // cmdStateRecordSession can distinguish "caller explicitly passed a value" from
                 // "option was not supplied" and apply the template-default-only replacement guard.
-                state.cmdStateRecordSession(cwd, { stopped_at: strArg(a, 'stopped-at'), resume_file: strArg(a, 'resume-file') }, raw);
+                // #6796: session/role/role_id are likewise undefined unless passed; only an explicit
+                // --session writes `.planning/sessions/<id>.json` (a runtime key alone never does).
+                state.cmdStateRecordSession(cwd, {
+                    stopped_at: strArg(a, 'stopped-at'),
+                    resume_file: strArg(a, 'resume-file'),
+                    session: strArg(a, 'session'),
+                    role: strArg(a, 'role'),
+                    role_id: strArg(a, 'role-id'),
+                }, raw);
+            },
+            // #6796 (ADR-4962): per-session pause. The session id comes from --session or a
+            // runtime key, never a terminal token; with neither, both verbs write and delete nothing.
+            'session-resume': () => {
+                const a = (0, command_arg_projection_cjs_1.parseNamedArgsOrExit)(args, (0, cli_surface_cjs_1.specFor)('state.session-resume'), error);
+                state.cmdStateSessionResume(cwd, {
+                    session: strArg(a, 'session'),
+                    role: strArg(a, 'role'),
+                    role_id: strArg(a, 'role-id'),
+                    handoff: strArg(a, 'handoff'),
+                    action: strArg(a, 'action'),
+                    keep_handoff: a['keep-handoff'] === true,
+                }, raw);
+            },
+            sessions: () => {
+                const a = (0, command_arg_projection_cjs_1.parseNamedArgsOrExit)(args, (0, cli_surface_cjs_1.specFor)('state.sessions'), error);
+                state.cmdStateSessions(cwd, { session: strArg(a, 'session'), role: strArg(a, 'role'), role_id: strArg(a, 'role-id') }, raw);
             },
             'begin-phase': () => {
                 const a = (0, command_arg_projection_cjs_1.parseNamedArgsOrExit)(args, { valueFlags: ['phase', 'name', 'plans'], positionals: 2 }, error);

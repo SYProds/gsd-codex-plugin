@@ -24,6 +24,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 const node_fs_1 = __importDefault(require("node:fs"));
 const node_path_1 = __importDefault(require("node:path"));
+const project_context_cjs_1 = require("./project-context.cjs");
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const roadmapParserMod = require("./roadmap-parser.cjs");
 const { getMilestoneInfo, extractCurrentMilestone } = roadmapParserMod;
@@ -126,7 +127,7 @@ function buildPhaseSnapshot(phasesDir, dir, convention) {
     // #612: the snapshot's single federated convention resolution rides into
     // completion, so a bracket phase dir resolves and scopes its verification
     // report exactly like its legacy twin.
-    const completionResult = isPhaseComplete(fullPhaseDir, { convention });
+    const completionResult = isPhaseComplete(fullPhaseDir, { ctx: (0, project_context_cjs_1.resolveProjectContext)(fullPhaseDir), convention });
     const scanResult = scanPhasePlans(fullPhaseDir);
     const statusError = completionResult.value.statusError;
     return {
