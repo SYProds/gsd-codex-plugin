@@ -28,6 +28,7 @@ exports.readGitLayout = readGitLayout;
 exports.resolveProjectContext = resolveProjectContext;
 exports.legacyDispatchCwd = legacyDispatchCwd;
 exports.requirePlanningArtifactPath = requirePlanningArtifactPath;
+exports.requireProjectContext = requireProjectContext;
 const node_fs_1 = __importDefault(require("node:fs"));
 const node_path_1 = __importDefault(require("node:path"));
 const node_os_1 = __importDefault(require("node:os"));
@@ -973,4 +974,18 @@ function requirePlanningArtifactPath(ctx, filePath, label, policy = security_cjs
     }
     const resolved = (0, security_cjs_1.requireSafePath)(filePath, ctx.projectRoot, label, policy);
     return { resolved, display: node_path_1.default.relative(ctx.projectRoot, resolved) };
+}
+/**
+ * #6821 (ADR-4908 §3): a verb that runs git takes the resolved ProjectContext, not a
+ * directory string. A caller still holding only a path fails here with a TypeError
+ * naming the verb, rather than running git in whatever root the string happened to name.
+ * The single owner of that check for every migrated verb.
+ */
+function requireProjectContext(ctx, verb) {
+    const candidate = ctx;
+    if (candidate === null || typeof candidate !== 'object' ||
+        typeof candidate.worktreeRoot !== 'string' || typeof candidate.projectRoot !== 'string' ||
+        candidate.provenance === null || typeof candidate.provenance !== 'object') {
+        throw new TypeError(`${verb}: a ProjectContext is required (resolveProjectContext); got ${typeof ctx}`);
+    }
 }

@@ -1876,19 +1876,6 @@ function commitRefusal(ctx, cwd, files, filesRemoved) {
     };
 }
 /**
- * #6821 (ADR-4908 §3): a verb that runs git takes the resolved ProjectContext, never a
- * string root. A caller holding only a directory string fails here, as a TypeError naming
- * the verb, instead of running git in a root it chose for itself.
- */
-function requireProjectContext(ctx, verb) {
-    const candidate = ctx;
-    if (candidate === null || typeof candidate !== 'object' ||
-        typeof candidate.worktreeRoot !== 'string' || typeof candidate.projectRoot !== 'string' ||
-        candidate.provenance === null || typeof candidate.provenance !== 'object') {
-        throw new TypeError(`${verb}: a ProjectContext is required (resolveProjectContext); got ${typeof ctx}`);
-    }
-}
-/**
  * Declared paths are relative to the project root (where `.planning` lives); git runs in the
  * worktree root. Equal roots (the common layout) leave every path as the caller wrote it; a
  * project nested inside the worktree gets its paths re-based so git sees the same files.
@@ -1924,7 +1911,7 @@ function commitDocsPolicyFor(ctx, config, files) {
     return resolveCommitDocsPolicy(config, detectPhaseNumberFromFiles(files), () => isGitIgnored(ctx.projectRoot, '.planning'));
 }
 function cmdCommit(ctx, message, files, raw, amend, noVerify, filesRemoved) {
-    requireProjectContext(ctx, 'cmdCommit');
+    (0, project_context_cjs_1.requireProjectContext)(ctx, 'cmdCommit');
     // ADR-4908 §3: git and the commit run in worktreeRoot; `.planning` content and config
     // resolve against projectRoot.
     const cwd = ctx.worktreeRoot;
@@ -2758,7 +2745,7 @@ function groupFilesBySubrepo(files, subRepos) {
     return { grouped, unmatched };
 }
 function cmdCommitToSubrepo(ctx, message, files, raw) {
-    requireProjectContext(ctx, 'cmdCommitToSubrepo');
+    (0, project_context_cjs_1.requireProjectContext)(ctx, 'cmdCommitToSubrepo');
     // ADR-4908 §3: `sub_repos` names are relative to the workspace that holds `.planning`.
     const cwd = ctx.projectRoot;
     if (!message) {
@@ -2878,7 +2865,7 @@ function cmdCommitToSubrepo(ctx, message, files, raw) {
  * so the user's work is not lost; the error includes a retry instruction.
  */
 function cmdPrSubrepo(ctx, repo, branch, commitMessage, raw) {
-    requireProjectContext(ctx, 'cmdPrSubrepo');
+    (0, project_context_cjs_1.requireProjectContext)(ctx, 'cmdPrSubrepo');
     // ADR-4908 §3: the sub-repo is named relative to the workspace that holds `.planning`.
     const cwd = ctx.projectRoot;
     if (!repo) {
@@ -3636,7 +3623,7 @@ function cmdScaffold(cwd, type, options, raw) {
     output({ created: true, path: relPath }, raw, relPath);
 }
 function cmdStats(ctx, format, raw) {
-    requireProjectContext(ctx, 'cmdStats');
+    (0, project_context_cjs_1.requireProjectContext)(ctx, 'cmdStats');
     // ADR-4908 §3: `.planning` reads resolve against projectRoot; the commit-history git calls run in worktreeRoot.
     const cwd = ctx.projectRoot;
     const gitCwd = ctx.worktreeRoot;
@@ -3920,7 +3907,7 @@ function cmdStats(ctx, format, raw) {
  * read as literal, unquoted bytes and no unquoting logic is needed.
  */
 function cmdCheckCommit(ctx, raw) {
-    requireProjectContext(ctx, 'cmdCheckCommit');
+    (0, project_context_cjs_1.requireProjectContext)(ctx, 'cmdCheckCommit');
     // ADR-4908 §3: the staged-files probe runs git in worktreeRoot; config and the ignore check read the project.
     const cwd = ctx.worktreeRoot;
     const config = loadConfig(ctx.projectRoot);
@@ -4071,7 +4058,7 @@ function isCommitDocsGuardHook(content) {
  * idempotent when already enabled.
  */
 function cmdCommitDocsGuardEnable(ctx, raw) {
-    requireProjectContext(ctx, 'cmdCommitDocsGuardEnable');
+    (0, project_context_cjs_1.requireProjectContext)(ctx, 'cmdCommitDocsGuardEnable');
     // ADR-4908 §3: git resolves the shared hooks directory itself, from the checkout it runs in.
     const cwd = ctx.worktreeRoot;
     const hooksDir = resolveCommitDocsGuardHooksDir(cwd);
@@ -4116,7 +4103,7 @@ function cmdCommitDocsGuardEnable(ctx, raw) {
  * error (row 6).
  */
 function cmdCommitDocsGuardDisable(ctx, raw) {
-    requireProjectContext(ctx, 'cmdCommitDocsGuardDisable');
+    (0, project_context_cjs_1.requireProjectContext)(ctx, 'cmdCommitDocsGuardDisable');
     const cwd = ctx.worktreeRoot;
     const hooksDir = resolveCommitDocsGuardHooksDir(cwd);
     if (!hooksDir.ok || !hooksDir.dir) {

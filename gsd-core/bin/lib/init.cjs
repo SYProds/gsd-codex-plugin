@@ -1381,7 +1381,9 @@ function buildInitCompletenessFields(cwd) {
         init_incomplete: planningExists && !coreComplete && !milestonesExists,
     };
 }
-function cmdInitNewProject(cwd, raw, options = {}) {
+function cmdInitNewProject(ctx, raw, options = {}) {
+    (0, project_context_cjs_1.requireProjectContext)(ctx, 'cmdInitNewProject');
+    const cwd = ctx.projectRoot;
     const config = loadConfig(cwd);
     // #4976: probe the GSD-owned store the config loader resolves
     // (`GSD_HOME || homedir()`), so these flags agree with config-new-project's
@@ -1662,7 +1664,9 @@ function cmdInitQuickBatch(cwd, raw, options = {}) {
     result['section_manifest'] = buildSectionManifestField(cwd, null, options, 'quick-batch');
     output(withProjectRoot(cwd, result), raw);
 }
-function cmdInitIngestDocs(cwd, raw) {
+function cmdInitIngestDocs(ctx, raw) {
+    (0, project_context_cjs_1.requireProjectContext)(ctx, 'cmdInitIngestDocs');
+    const cwd = ctx.projectRoot;
     const config = loadConfig(cwd);
     const result = {
         // #4455 follow-up (code-review finding): PROJECT.md is shared across
@@ -1688,7 +1692,9 @@ function cmdInitIngestDocs(cwd, raw) {
     };
     output(withProjectRoot(cwd, result), raw);
 }
-function cmdInitOnboard(cwd, raw, options = {}) {
+function cmdInitOnboard(ctx, raw, options = {}) {
+    (0, project_context_cjs_1.requireProjectContext)(ctx, 'cmdInitOnboard');
+    const cwd = ctx.projectRoot;
     const config = loadConfig(cwd);
     const result = {
         ...buildOnboardProjection(cwd, {
