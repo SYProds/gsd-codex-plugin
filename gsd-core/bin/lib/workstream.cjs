@@ -35,6 +35,7 @@ const workstream_name_policy_cjs_1 = require("./workstream-name-policy.cjs");
 const runtime_slash_cjs_1 = require("./runtime-slash.cjs");
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const workstreamInventory = require("./workstream-inventory.cjs");
+const project_context_cjs_1 = require("./project-context.cjs");
 const { getOtherActiveWorkstreamInventories, inspectWorkstream, listWorkstreamInventories, } = workstreamInventory;
 // ─── Migration ───────────────────────────────────────────────────────────────
 /**
@@ -96,7 +97,9 @@ function migrateToWorkstreams(cwd, workstreamName) {
     return { migrated: true, workstream: workstreamName, files_moved: filesMoved };
 }
 // ─── CRUD Commands ────────────────────────────────────────────────────────────
-function cmdWorkstreamCreate(cwd, name, options, raw) {
+function cmdWorkstreamCreate(ctx, name, options, raw) {
+    (0, project_context_cjs_1.requireProjectContext)(ctx, 'cmdWorkstreamCreate');
+    const cwd = ctx.projectRoot;
     if (!name) {
         error('workstream name required. Usage: workstream create <name>');
     }
@@ -201,7 +204,9 @@ function cmdWorkstreamCreate(cwd, name, options, raw) {
         active: true,
     }, raw, undefined);
 }
-function cmdWorkstreamList(cwd, raw) {
+function cmdWorkstreamList(ctx, raw) {
+    (0, project_context_cjs_1.requireProjectContext)(ctx, 'cmdWorkstreamList');
+    const cwd = ctx.projectRoot;
     const inventory = listWorkstreamInventories(cwd);
     if (inventory.mode === 'flat') {
         output({ mode: 'flat', workstreams: [], message: inventory.message }, raw, undefined);
@@ -223,7 +228,9 @@ function cmdWorkstreamList(cwd, raw) {
     }));
     output({ mode: 'workstream', workstreams, count: workstreams.length }, raw, undefined);
 }
-function cmdWorkstreamStatus(cwd, name, raw) {
+function cmdWorkstreamStatus(ctx, name, raw) {
+    (0, project_context_cjs_1.requireProjectContext)(ctx, 'cmdWorkstreamStatus');
+    const cwd = ctx.projectRoot;
     if (!name)
         error('workstream name required. Usage: workstream status <name>');
     try {
@@ -256,7 +263,9 @@ function cmdWorkstreamStatus(cwd, name, raw) {
         last_activity: inv.last_activity,
     }, raw, undefined);
 }
-function cmdWorkstreamComplete(cwd, name, options, raw) {
+function cmdWorkstreamComplete(ctx, name, options, raw) {
+    (0, project_context_cjs_1.requireProjectContext)(ctx, 'cmdWorkstreamComplete');
+    const cwd = ctx.projectRoot;
     if (!name)
         error('workstream name required. Usage: workstream complete <name>');
     try {
@@ -327,7 +336,9 @@ function cmdWorkstreamComplete(cwd, name, options, raw) {
     }, raw, undefined);
 }
 // ─── Active Workstream Commands ───────────────────────────────────────────────
-function cmdWorkstreamSet(cwd, name, raw) {
+function cmdWorkstreamSet(ctx, name, raw) {
+    (0, project_context_cjs_1.requireProjectContext)(ctx, 'cmdWorkstreamSet');
+    const cwd = ctx.projectRoot;
     if (!name || name === '--clear') {
         if (name !== '--clear') {
             error('Workstream name required. Usage: workstream set <name> (or workstream set --clear to unset)');
@@ -352,12 +363,16 @@ function cmdWorkstreamSet(cwd, name, raw) {
     setActiveWorkstream(cwd, name);
     output({ active: name, set: true }, raw, name);
 }
-function cmdWorkstreamGet(cwd, raw) {
+function cmdWorkstreamGet(ctx, raw) {
+    (0, project_context_cjs_1.requireProjectContext)(ctx, 'cmdWorkstreamGet');
+    const cwd = ctx.projectRoot;
     const active = getActiveWorkstream(cwd);
     const wsRoot = node_path_1.default.join(planningRoot(cwd), 'workstreams');
     output({ active, mode: node_fs_1.default.existsSync(wsRoot) ? 'workstream' : 'flat' }, raw, active || 'none');
 }
-function cmdWorkstreamProgress(cwd, raw) {
+function cmdWorkstreamProgress(ctx, raw) {
+    (0, project_context_cjs_1.requireProjectContext)(ctx, 'cmdWorkstreamProgress');
+    const cwd = ctx.projectRoot;
     const inventory = listWorkstreamInventories(cwd);
     if (inventory.mode === 'flat') {
         output({ mode: 'flat', workstreams: [], message: inventory.message }, raw, undefined);

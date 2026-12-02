@@ -28,6 +28,7 @@ const planningScopeMod = require("./planning-scope.cjs");
 const { SCOPE } = planningScopeMod;
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const activeWorkstreamStore = require("./active-workstream-store.cjs");
+const root_input_cjs_1 = require("./root-input.cjs");
 const { createSharedPointerAdapter, createSessionScopedPointerAdapter, createMemoryPointerAdapter, getActiveWorkstream: getStoredActiveWorkstream, peekActiveWorkstream: peekStoredActiveWorkstream, setActiveWorkstream: setStoredActiveWorkstream, clearActiveWorkstream: clearStoredActiveWorkstream, diagnoseUnresolvedActiveWorkstream: diagnoseUnresolvedStoredActiveWorkstream, } = activeWorkstreamStore;
 // Track .planning/.lock files held by this process so they can be removed on exit.
 const _heldPlanningLocks = new Set();
@@ -120,7 +121,8 @@ function resolveEnvWorkstream() {
     const value = process.env['GSD_WORKSTREAM']?.trim();
     return value || null;
 }
-function planningDir(cwd, ws, project) {
+function planningDir(rootInput, ws, project) {
+    const cwd = (0, root_input_cjs_1.projectRootOf)(rootInput);
     if (project === undefined)
         project = process.env['GSD_PROJECT']?.trim() || null;
     else if (typeof project === 'string')
@@ -144,7 +146,8 @@ function planningDir(cwd, ws, project) {
         base = node_path_1.default.join(base, 'workstreams', ws);
     return base;
 }
-function planningRoot(cwd) {
+function planningRoot(rootInput) {
+    const cwd = (0, root_input_cjs_1.projectRootOf)(rootInput);
     return node_path_1.default.join(cwd, '.planning');
 }
 /**
@@ -154,11 +157,13 @@ function planningRoot(cwd) {
  * `local/no-adhoc-config-merge` can flag any other construction of it. This module defines it
  * because it owns the directory half (`planningDir`); `config-loader.cts` re-exports it.
  */
-function projectConfigPath(cwd, ws) {
+function projectConfigPath(rootInput, ws) {
+    const cwd = (0, root_input_cjs_1.projectRootOf)(rootInput);
     return node_path_1.default.join(planningDir(cwd, ws), 'config.json');
 }
 /** The flat root `config.json` a workstream inherits from (the loader's second project layer). */
-function rootConfigPath(cwd) {
+function rootConfigPath(rootInput) {
+    const cwd = (0, root_input_cjs_1.projectRootOf)(rootInput);
     return node_path_1.default.join(planningRoot(cwd), 'config.json');
 }
 const CONFIG_VALUE_ABSENT = Object.freeze({ present: false, value: undefined });
@@ -213,8 +218,9 @@ function ownConfigValue(configPath, keyPath) {
  * GSD_PROJECT/GSD_WORKSTREAM value containing path separators or `..`, and
  * that shape resolves to "not present".
  */
-function readScopedConfigValue(cwd, keyPath, workstream) {
+function readScopedConfigValue(rootInput, keyPath, workstream) {
     try {
+        const cwd = (0, root_input_cjs_1.projectRootOf)(rootInput);
         const scoped = ownConfigValue(projectConfigPath(cwd, workstream), keyPath);
         if (scoped.present)
             return scoped;
@@ -235,8 +241,8 @@ function readScopedConfigValue(cwd, keyPath, workstream) {
  * (never coerced); a config that cannot be read never opts out by itself
  * (worktrees on — the fail-safe direction: the guard keeps enforcing).
  */
-function worktreesOptedOut(cwd) {
-    const { present, value } = readScopedConfigValue(cwd, ['workflow', 'use_worktrees']);
+function worktreesOptedOut(rootInput) {
+    const { present, value } = readScopedConfigValue(rootInput, ['workflow', 'use_worktrees']);
     return present && value === false;
 }
 /**
@@ -293,7 +299,8 @@ function worktreesOptedOut(cwd) {
  * legacy convention's gate onto a different config is a behaviour change to a
  * shipped check, in both directions, and is not part of read tolerance.
  */
-function resolvePhaseIdConvention(cwd, ws) {
+function resolvePhaseIdConvention(rootInput, ws) {
+    const cwd = (0, root_input_cjs_1.projectRootOf)(rootInput);
     const readFrom = (dir) => {
         try {
             // Bounded read (#5759): null is an absent file, a throw is an unreadable one; both mean "unset".
@@ -325,8 +332,9 @@ function resolvePhaseIdConvention(cwd, ws) {
 // or `[]` when the project is flat (no workstreams dir). Single source of truth
 // for the "workstream mode" detection shared by the #1912/#2028 fail-safe guards
 // (init.progress, phase.complete) so the two paths cannot drift.
-function listAvailableWorkstreams(cwd) {
+function listAvailableWorkstreams(rootInput) {
     try {
+        const cwd = (0, root_input_cjs_1.projectRootOf)(rootInput);
         return node_fs_1.default
             .readdirSync(node_path_1.default.join(planningRoot(cwd), 'workstreams'), { withFileTypes: true })
             .filter((e) => e.isDirectory())
@@ -368,7 +376,8 @@ function quickDirFrom(planningBase) {
 function todosDirFrom(planningBase) {
     return node_path_1.default.join(planningBase, 'todos');
 }
-function todosDir(cwd) {
+function todosDir(rootInput) {
+    const cwd = (0, root_input_cjs_1.projectRootOf)(rootInput);
     return todosDirFrom(planningRoot(cwd));
 }
 // Debug sessions are shared project state: the workflow and debugger agent
@@ -376,10 +385,12 @@ function todosDir(cwd) {
 function debugDirFrom(planningBase) {
     return node_path_1.default.join(planningBase, 'debug');
 }
-function debugDir(cwd) {
+function debugDir(rootInput) {
+    const cwd = (0, root_input_cjs_1.projectRootOf)(rootInput);
     return debugDirFrom(planningRoot(cwd));
 }
-function planningPaths(cwd, ws) {
+function planningPaths(rootInput, ws) {
+    const cwd = (0, root_input_cjs_1.projectRootOf)(rootInput);
     const base = planningDir(cwd, ws);
     return {
         planning: base,
@@ -402,14 +413,15 @@ function planningPaths(cwd, ws) {
     };
 }
 /**
- * @param cwd
+ * @param rootInput - the project root, as a string or a ProjectContext (its `projectRoot`)
  * @param fn - callback to run while holding the lock
  * @param clock
  *   Optional clock seam for testing. Defaults to realClock (Date.now + Atomics.wait).
  *   Pass a fake clock from tests/helpers/clock.cjs to drive timeout/stale logic
  *   without real wall-clock waits.
  */
-function withPlanningLock(cwd, fn, clock) {
+function withPlanningLock(rootInput, fn, clock) {
+    const cwd = (0, root_input_cjs_1.projectRootOf)(rootInput);
     if (clock === undefined)
         clock = clock_cjs_1.realClock;
     const lockPath = node_path_1.default.join(planningDir(cwd), '.lock');
@@ -570,7 +582,8 @@ function withPlanningLock(cwd, fn, clock) {
     timeoutErr.lockTimeout = true;
     throw timeoutErr;
 }
-function createPlanningWorkspace(cwd, opts = {}) {
+function createPlanningWorkspace(rootInput, opts = {}) {
+    const cwd = (0, root_input_cjs_1.projectRootOf)(rootInput);
     return {
         paths: {
             dir(ws, project) {
@@ -596,7 +609,8 @@ function createPlanningWorkspace(cwd, opts = {}) {
         },
     };
 }
-function getActiveWorkstream(cwd) {
+function getActiveWorkstream(rootInput) {
+    const cwd = (0, root_input_cjs_1.projectRootOf)(rootInput);
     return getStoredActiveWorkstream(cwd);
 }
 // #3579 root-cause fix: read-only sibling of getActiveWorkstream, thin
@@ -610,10 +624,12 @@ function getActiveWorkstream(cwd) {
 // silently changing the answer or losing the diagnostic reason. Self-heal
 // still happens — exactly once, wherever the real consuming call site invokes
 // getActiveWorkstream — this sibling just avoids triggering it prematurely.
-function peekActiveWorkstream(cwd) {
+function peekActiveWorkstream(rootInput) {
+    const cwd = (0, root_input_cjs_1.projectRootOf)(rootInput);
     return peekStoredActiveWorkstream(cwd);
 }
-function setActiveWorkstream(cwd, name) {
+function setActiveWorkstream(rootInput, name) {
+    const cwd = (0, root_input_cjs_1.projectRootOf)(rootInput);
     setStoredActiveWorkstream(cwd, name);
 }
 // #3579 item 1: read-only diagnostic sibling of getActiveWorkstream, thin
@@ -621,7 +637,8 @@ function setActiveWorkstream(cwd, name) {
 // fail-safe guards (init.progress, phase.complete) distinguish "no marker at
 // all" from "a marker exists but didn't resolve" without duplicating the
 // resolution predicate.
-function diagnoseUnresolvedActiveWorkstream(cwd) {
+function diagnoseUnresolvedActiveWorkstream(rootInput) {
+    const cwd = (0, root_input_cjs_1.projectRootOf)(rootInput);
     return diagnoseUnresolvedStoredActiveWorkstream(cwd);
 }
 // #3579 item 1: human-readable clause for diagnoseUnresolvedActiveWorkstream's

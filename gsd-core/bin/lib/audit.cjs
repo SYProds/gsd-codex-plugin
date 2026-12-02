@@ -51,6 +51,7 @@ const command_arg_projection_cjs_1 = require("./command-arg-projection.cjs");
 const verificationMod = require("./verification.cjs");
 const { reportStatusOf, VERIFICATION_STATUS, VerificationStatusError } = verificationMod;
 const clock_cjs_1 = require("./clock.cjs");
+const project_context_cjs_1 = require("./project-context.cjs");
 // The SCOPE BOUNDARY convention's filename (`agents/gsd-executor.md`), shared
 // verbatim with the #2287 phase-boundary reader in `uat.cts`.
 const DEFERRED_ITEMS_FILENAME = 'deferred-items.md';
@@ -1095,7 +1096,9 @@ function scanDeferredItems(planDir, cwd) {
  * @param cwd - Project root directory
  * @returns Structured audit result
  */
-function auditOpenArtifacts(cwd) {
+function auditOpenArtifacts(ctx) {
+    (0, project_context_cjs_1.requireProjectContext)(ctx, 'auditOpenArtifacts');
+    const cwd = ctx.projectRoot;
     const planDir = planningDir(cwd);
     const debugSessions = (() => {
         // #5042: debug sessions are shared project state; workflow writers use
@@ -1449,7 +1452,9 @@ function spliceAcknowledgement(content, fm, fileLabel) {
         throw err; // unreachable — ioError throws
     }
 }
-function cmdAuditAcknowledge(cwd, args, raw) {
+function cmdAuditAcknowledge(ctx, args, raw) {
+    (0, project_context_cjs_1.requireProjectContext)(ctx, 'cmdAuditAcknowledge');
+    const cwd = ctx.projectRoot;
     // args already has the family + subcommand tokens stripped by the caller
     // (audit-command-router.cts:147 passes `hubArgs.slice(2)`), so validation
     // begins at index 0 — there is no positional this handler owns itself.

@@ -46,6 +46,7 @@ const configuration_cjs_1 = require("./configuration.cjs");
 // of configuration.cts.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const unusableInputModule = require("./unusable-input.cjs");
+const project_context_cjs_1 = require("./project-context.cjs");
 const { UNUSABLE_REASON, warnUnusableInput } = unusableInputModule;
 // ─── Constants ────────────────────────────────────────────────────────────────
 const CONFIG_KEY_SUGGESTIONS = {
@@ -564,7 +565,9 @@ function validateNewProjectChoices(cwd, choices, prefix = '') {
  * Idempotent: if config.json already exists, returns { created: false } once
  * the choices have been checked; a refused choice is refused either way.
  */
-function cmdConfigNewProject(cwd, choicesJson, raw, options = {}) {
+function cmdConfigNewProject(ctx, choicesJson, raw, options = {}) {
+    (0, project_context_cjs_1.requireProjectContext)(ctx, 'cmdConfigNewProject');
+    const cwd = ctx.projectRoot;
     const dryRun = options.dryRun === true;
     const planningBase = planningDir(cwd);
     const configPath = node_path_1.default.join(planningBase, 'config.json');
@@ -659,7 +662,9 @@ function ensureConfigFile(cwd) {
  * Note that this exits the process (via `output()`) even in the happy path; use
  * `ensureConfigFile()` directly if you need to avoid this.
  */
-function cmdConfigEnsureSection(cwd, raw) {
+function cmdConfigEnsureSection(ctx, raw) {
+    (0, project_context_cjs_1.requireProjectContext)(ctx, 'cmdConfigEnsureSection');
+    const cwd = ctx.projectRoot;
     const ensureConfigFileResult = ensureConfigFile(cwd);
     if (ensureConfigFileResult && ensureConfigFileResult.created) {
         output(ensureConfigFileResult, raw, 'created');
@@ -917,7 +922,9 @@ function assertEnumValue(parsedValue, rawVal, allowed, label) {
         error(`Invalid ${label} '${rawVal}'. Valid values: ${allowed.join(', ')}`);
     }
 }
-function cmdConfigSet(cwd, keyPath, value, raw, options = {}) {
+function cmdConfigSet(ctx, keyPath, value, raw, options = {}) {
+    (0, project_context_cjs_1.requireProjectContext)(ctx, 'cmdConfigSet');
+    const cwd = ctx.projectRoot;
     const dryRun = options.dryRun === true;
     if (!keyPath) {
         error('Usage: config-set <key.path> <value>', ERROR_REASON.USAGE);
@@ -1313,7 +1320,9 @@ function validateConfigValue(cwd, kp, parsedValue, val) {
     }
     return parsedValue;
 }
-function cmdConfigGet(cwd, keyPath, raw, defaultValue) {
+function cmdConfigGet(ctx, keyPath, raw, defaultValue) {
+    (0, project_context_cjs_1.requireProjectContext)(ctx, 'cmdConfigGet');
+    const cwd = ctx.projectRoot;
     const configPath = planningWorkspace.projectConfigPath(cwd);
     if (!keyPath) {
         error('Usage: config-get <key.path> [--default <value>]');
@@ -1492,7 +1501,9 @@ function resolveInheritedValue(cwd, kp) {
  *
  * Note that this exits the process (via `output()`) even in the happy path.
  */
-function cmdConfigSetModelProfile(cwd, profile, raw) {
+function cmdConfigSetModelProfile(ctx, profile, raw) {
+    (0, project_context_cjs_1.requireProjectContext)(ctx, 'cmdConfigSetModelProfile');
+    const cwd = ctx.projectRoot;
     if (!profile) {
         error(`Usage: config-set-model-profile <${VALID_PROFILES.join('|')}>`);
     }
@@ -1541,7 +1552,9 @@ function getCmdConfigSetModelProfileResultMessage(normalizedProfile, previousPro
  * Print the resolved config.json path (workstream-aware). Used by settings.md
  * so the workflow writes/reads the correct file when a workstream is active (#2282).
  */
-function cmdConfigPath(cwd, _raw, workstreamContext = null) {
+function cmdConfigPath(ctx, _raw, workstreamContext = null) {
+    (0, project_context_cjs_1.requireProjectContext)(ctx, 'cmdConfigPath');
+    const cwd = ctx.projectRoot;
     // Always emit as plain text — a file path is used via shell substitution,
     // never consumed as JSON. Passing raw=true forces plain-text output.
     const configPath = workstreamContext && workstreamContext.configPath
@@ -1565,7 +1578,9 @@ function cmdConfigPath(cwd, _raw, workstreamContext = null) {
  * forward-compatibility but no await is needed. Dropped async per ADR-457 policy
  * (caller uses `await` which is safe on a sync return value).
  */
-function cmdMigrateConfig(cwd, raw) {
+function cmdMigrateConfig(ctx, raw) {
+    (0, project_context_cjs_1.requireProjectContext)(ctx, 'cmdMigrateConfig');
+    const cwd = ctx.projectRoot;
     const ws = resolveEnvWorkstream();
     // #3749: resolve the migration target through the project-aware resolver so
     // GSD_PROJECT scopes the write; migrateOnDisk itself cannot (see its

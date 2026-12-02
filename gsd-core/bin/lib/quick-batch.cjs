@@ -47,6 +47,7 @@ const planningWorkspace = require("./planning-workspace.cjs");
 const { withPlanningLock, planningDir, planningRoot, planningPaths, quickDirFrom } = planningWorkspace;
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const fileOverlapPartitioner = require("./file-overlap-partitioner.cjs");
+const project_context_cjs_1 = require("./project-context.cjs");
 const { partitionByFileOverlap } = fileOverlapPartitioner;
 // ─── Quick-id grammar (replicated from cmdInitQuick, unchanged) ───────────────
 const QUICK_ID_RE = /^\d{6}-[0-9a-z]{3}$/;
@@ -373,7 +374,9 @@ function batchManifestPath(cwd, batchId) {
  * `BATCH.json` lives at `.planning/quick-batches/<batch-id>/BATCH.json`, a
  * SIBLING of `.planning/quick/` — never inside it (scanQuickTasks safety).
  */
-function createBatch(cwd, itemsInput, options = {}) {
+function createBatch(ctx, itemsInput, options = {}) {
+    (0, project_context_cjs_1.requireProjectContext)(ctx, 'createBatch');
+    const cwd = ctx.projectRoot;
     if (!Array.isArray(itemsInput) || itemsInput.length === 0) {
         return { ok: false, reason: 'createBatch requires at least one item' };
     }
@@ -636,7 +639,9 @@ function hasQuickTaskRow(stateContent, quickId) {
  * but reported), so the `quick-batch complete` JSON carries them the same way
  * `quick-tasks-append`'s does. Empty when no row was appended.
  */
-function completeQuickItem(cwd, batchId, quickId, fields, options = {}) {
+function completeQuickItem(ctx, batchId, quickId, fields, options = {}) {
+    (0, project_context_cjs_1.requireProjectContext)(ctx, 'completeQuickItem');
+    const cwd = ctx.projectRoot;
     const clock = options.clock ?? clock_cjs_1.realClock;
     try {
         return withPlanningLock(cwd, () => {
@@ -691,7 +696,9 @@ function completeQuickItem(cwd, batchId, quickId, fields, options = {}) {
  * a cycle — `computeWaves` (reused, not duplicated) is the single source of
  * truth for that validation, exactly as it is at `createBatch` time.
  */
-function updateBatchItems(cwd, batchId, updates, options = {}) {
+function updateBatchItems(ctx, batchId, updates, options = {}) {
+    (0, project_context_cjs_1.requireProjectContext)(ctx, 'updateBatchItems');
+    const cwd = ctx.projectRoot;
     const clock = options.clock ?? clock_cjs_1.realClock;
     try {
         return withPlanningLock(cwd, () => {
@@ -781,7 +788,9 @@ function updateBatchItems(cwd, batchId, updates, options = {}) {
  * rebase, a fresh batch — is a caller (Phase 4) decision; this primitive only
  * detects and reports it. Omit the option to skip the check entirely.
  */
-function resumeBatch(cwd, batchId, options = {}) {
+function resumeBatch(ctx, batchId, options = {}) {
+    (0, project_context_cjs_1.requireProjectContext)(ctx, 'resumeBatch');
+    const cwd = ctx.projectRoot;
     const clock = options.clock ?? clock_cjs_1.realClock;
     try {
         return withPlanningLock(cwd, () => {
