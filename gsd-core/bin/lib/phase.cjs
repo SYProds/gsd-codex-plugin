@@ -7279,6 +7279,10 @@ module.exports = {
     computeDependencyLevels,
     buildShortFormToId,
     normalizeDependencyToken,
+    // #5823: `planning inspect` resolves depends_on edges for its additive
+    // halted/blocked_by fields through this same resolver, so the two readers
+    // cannot disagree about which token names which plan.
+    resolveDependencyId,
     // Test seam (#4304): the bracket renumber mapping is a disk and ROADMAP
     // bijection whose order must keep every rename destination free; exposed
     // so a property test can drive it over generated identity sets.

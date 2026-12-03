@@ -123,6 +123,7 @@ function owners() {
     const stateDocumentMod = require('./state-document.cjs');
     const frontmatterMod = require('./frontmatter.cjs');
     const smartEntryMod = require('./smart-entry.cjs');
+    const projectContextMod = require('./project-context.cjs');
     /* eslint-enable @typescript-eslint/no-require-imports */
     _owners = {
         planningPaths: planningWorkspaceMod.planningPaths,
@@ -137,7 +138,7 @@ function owners() {
         stateFieldValue: stateDocumentMod.stateFieldValue,
         extractFrontmatter: frontmatterMod.extractFrontmatter,
         stripFrontmatter: frontmatterMod.stripFrontmatter,
-        classifyProject: smartEntryMod.classifyProject,
+        classifyProject: (cwd) => smartEntryMod.classifyProject(projectContextMod.resolveProjectContext(cwd)),
     };
     return _owners;
 }

@@ -127,7 +127,8 @@
  *                                      separate, requirement rows with mapped-phase
  *                                      traceability, plan/task rows with planned+changed
  *                                      file provenance, and independent accepted_phases /
- *                                      completed_plans fractions). Takes no arguments.
+ *                                      completed_plans / halted_plans fractions). Takes no
+ *                                      arguments.
  *
  * Progress:
  *   progress [json|table|bar]          Render progress in various formats
@@ -1008,8 +1009,8 @@ function dispatchOverlayCapabilityCommand({ command, args, cwd, raw, error, load
     routeAgentCommand({ args, raw });
   }
 
-  function routeSmartEntry({ args, cwd, raw, error }) {
-    smartEntryMod.runSmartEntry(cwd, args, raw);
+  function routeSmartEntry({ args, raw, error, ctx }) {
+    smartEntryMod.runSmartEntry(ctx, args, raw);
   }
 
   function routeCheck({ args, cwd, raw, error, ctx }) {
@@ -3851,7 +3852,7 @@ function dispatchOverlayCapabilityCommand({ command, args, cwd, raw, error, load
     }
   }
 
-  function routeAgentSkills({ args, cwd, raw, error }) {
+  function routeAgentSkills({ args, raw, error, ctx }) {
     // --json emits typed IR { agent_type, block, skills_count } for test assertions
           // (#455). Default (no flag) outputs raw XML so workflow shell expansions work.
           // #5122: `--skills-only` is the agent's own self-load, asking for configured
@@ -3859,11 +3860,11 @@ function dispatchOverlayCapabilityCommand({ command, args, cwd, raw, error, load
           // The agent type is the first free word, whichever side of the flags it sits on.
           const agentSkillsSpec = specFor('agent-skills');
           const agentSkillsFlags = parseNamedArgsOrExit(args, agentSkillsSpec, error);
-          init.cmdAgentSkills(cwd, positionalWords(args, agentSkillsSpec)[0], raw, agentSkillsFlags.json, agentSkillsFlags['skills-only']);
+          init.cmdAgentSkills(ctx, positionalWords(args, agentSkillsSpec)[0], raw, agentSkillsFlags.json, agentSkillsFlags['skills-only']);
   }
 
-  function routeSkillManifest({ args, cwd, raw, error }) {
-    init.cmdSkillManifest(cwd, args, raw);
+  function routeSkillManifest({ args, raw, error, ctx }) {
+    init.cmdSkillManifest(ctx, args, raw);
   }
 
   function routeHistoryDigest({ args, cwd, raw, error }) {
