@@ -468,7 +468,7 @@ function resolveActiveHooksForPoint(cwd, point, options = {}) {
     // pre-existing (unchanged by this consolidation), not introduced here.
     let config;
     try {
-        config = loadConfig(cwd);
+        config = loadConfig((0, project_context_cjs_1.contextForRoot)(cwd));
     }
     catch {
         config = {};

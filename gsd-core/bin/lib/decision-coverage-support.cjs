@@ -53,6 +53,7 @@ const planDocumentMod = require("./plan-document.cjs");
 const { parsePlanDocument } = planDocumentMod;
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const taskContentResolutionMod = require("./task-content-resolution.cjs");
+const project_context_cjs_1 = require("./project-context.cjs");
 const { resolveTaskContent, splitTrackerId, loadResolverCapabilities, isResolverFailure, contentTexts, } = taskContentResolutionMod;
 // ─── Decision matching ────────────────────────────────────────────────────────
 function normalizePhrase(text) {
@@ -205,7 +206,9 @@ const unreadable = (reason, span) => ({ kind: 'unreadable', reason, span });
  * `missingResolver` names the first tracker id with no installed resolver: coverage is monotone (a mention anywhere counts), so
  * that can only cause a false "uncovered" — callers go `unreadable` only when a decision would otherwise be uncovered.
  */
-function resolveTrackerBodies(projectDir, planContents, deps = {}) {
+function resolveTrackerBodies(ctx, planContents, deps = {}) {
+    (0, project_context_cjs_1.requireProjectContext)(ctx, 'resolveTrackerBodies');
+    const projectDir = ctx.projectRoot;
     let missingResolver = null;
     let capabilities = null;
     const seen = new Map();
@@ -301,8 +304,9 @@ function buildVerifyMessage(notHonored) {
  * resolver says so); an unreadable phase or repository yields '' ("could not look"), and a git
  * failure on a non-git project dir writes nothing to the terminal.
  */
-function phaseCommitMessages(projectDir, phaseDir) {
-    const scope = (0, gate_evaluation_scope_cjs_1.resolveEvaluationScope)(projectDir, { kind: 'phase', phase: '', phaseDir }, { includeBody: true, includeFiles: false });
+function phaseCommitMessages(ctx, phaseDir) {
+    (0, project_context_cjs_1.requireProjectContext)(ctx, 'phaseCommitMessages');
+    const scope = (0, gate_evaluation_scope_cjs_1.resolveEvaluationScope)(ctx, { kind: 'phase', phase: '', phaseDir }, { includeBody: true, includeFiles: false });
     return scope.commits.map((c) => `${c.subject}\n${c.body ?? ''}`).join('\n');
 }
 /** Cap on files read across all SUMMARYs, and on bytes read per file. */
@@ -312,7 +316,9 @@ const MODIFIED_FILES_MAX_BYTES = 256 * 1024;
  * The contents of every file the SUMMARYs list under frontmatter `files_modified`, contained to
  * `projectDir` and capped at `MODIFIED_FILES_MAX_COUNT` files / `MODIFIED_FILES_MAX_BYTES` each.
  */
-function readModifiedFilesContent(projectDir, summaries) {
+function readModifiedFilesContent(ctx, summaries) {
+    (0, project_context_cjs_1.requireProjectContext)(ctx, 'readModifiedFilesContent');
+    const projectDir = ctx.projectRoot;
     const out = [];
     let total = 0;
     for (const summary of summaries) {

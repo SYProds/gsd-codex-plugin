@@ -59,6 +59,7 @@ const runtimeSlash = require("./runtime-slash.cjs");
 const modelResolver = require("./model-resolver.cjs");
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const shellProjection = require("./shell-command-projection.cjs");
+const project_context_cjs_1 = require("./project-context.cjs");
 const { output } = io;
 const { detectWorkflowBackend, emitWorkflowScript, resolveWaveDispatch } = core;
 const CAPABLE_HOST = { dispatch: { nested: true, background: true } };
@@ -82,7 +83,7 @@ function argValue(args, flag) {
 function resolveFlatClaudeOrchestrationConfig(cwd) {
     let claudeSlice = {};
     try {
-        const loaded = configLoader.loadConfig(cwd);
+        const loaded = configLoader.loadConfig((0, project_context_cjs_1.contextForRoot)(cwd));
         const slice = loaded['claude_orchestration'];
         if (slice && typeof slice === 'object' && !Array.isArray(slice)) {
             claudeSlice = slice;
@@ -198,7 +199,7 @@ function readWorkflowSettingsSources(opts) {
         userDir = node_path_1.default.join(opts.homedir, '.claude');
     }
     // The loader names the layers and their order (#6032); this reads each one and reports its status.
-    const files = new Map(configLoader.claudeSettingsLayers(opts.cwd, userDir).map((layer) => [layer.scope, layer.file]));
+    const files = new Map(configLoader.claudeSettingsLayers((0, project_context_cjs_1.contextForRoot)(opts.cwd), userDir).map((layer) => [layer.scope, layer.file]));
     const sourceFor = (scope) => {
         const file = files.get(scope);
         return file === undefined ? { scope, status: 'unreadable' } : fileSource(scope, file);
@@ -257,7 +258,7 @@ function resolveExecutorModel(args, cwd) {
     if (pinned !== undefined)
         return pinned;
     try {
-        const resolved = modelResolver.resolveModelInternal(cwd, 'gsd-executor');
+        const resolved = modelResolver.resolveModelInternal((0, project_context_cjs_1.contextForRoot)(cwd), 'gsd-executor');
         return typeof resolved === 'string' ? resolved : undefined;
     }
     catch {

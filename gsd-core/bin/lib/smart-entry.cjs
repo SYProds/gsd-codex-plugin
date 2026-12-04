@@ -270,12 +270,11 @@ function phaseTokenFromState(raw, context) {
  * newer phase tree cannot skew routing. Returns true only on a clear positive signal.
  */
 function detectVerifyFailed(ctx, currentPhaseRaw) {
-    const cwd = ctx.projectRoot;
     const phasesDir = node_path_1.default.join(planningPaths(ctx).phases);
     // #4304: both the directory admission scan and the later selector must read
     // the same current-checkout grammar. Bracket is the only opt-in widening.
     const convention = resolvePhaseIdConvention(ctx) === 'bracket' ? 'bracket' : undefined;
-    const directoryContext = phaseDirectoryOptions(cwd);
+    const directoryContext = phaseDirectoryOptions(ctx);
     let entries = [];
     try {
         entries = node_fs_1.default.readdirSync(phasesDir)
@@ -296,7 +295,7 @@ function detectVerifyFailed(ctx, currentPhaseRaw) {
     const phaseToken = phaseTokenFromState(currentPhaseRaw, directoryContext);
     let targetDir;
     if (phaseToken) {
-        const lookup = resolvePhaseDirectoryLookup(cwd, phaseToken, undefined, directoryContext);
+        const lookup = resolvePhaseDirectoryLookup(ctx, phaseToken, undefined, directoryContext);
         // #2528: the fourth directory-resolution site, and the one where a miss is
         // silent — a phase whose directory cannot be found reports "not failed",
         // which reads identically to a healthy phase. It must therefore apply the
@@ -492,7 +491,7 @@ function detectSignals(ctx, now = Date.now) {
     // readStateHeadFreshness so the tri-state and the hash fence stay identical
     // to validate.health's W024 — one derivation, two surfaces.
     const stateHeadRaw = stateFieldValue(fm, body, 'state_head', 'State Head').value;
-    const freshness = readStateHeadFreshness(cwd, stateHeadRaw);
+    const freshness = readStateHeadFreshness(ctx, stateHeadRaw);
     return {
         current_phase: phaseTokenFromState(currentPhaseRaw),
         total_phases: parseIntOrNull(totalPhasesRaw),

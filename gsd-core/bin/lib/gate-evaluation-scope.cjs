@@ -55,6 +55,7 @@ const security_cjs_1 = require("./security.cjs");
 const planningWorkspaceMod = require("./planning-workspace.cjs");
 const { readScopedConfigValue } = planningWorkspaceMod;
 const gate_evidence_cjs_1 = require("./gate-evidence.cjs");
+const project_context_cjs_1 = require("./project-context.cjs");
 // ─── Constants ────────────────────────────────────────────────────────────────
 /** Paths that are never part of a code-review or UI scope (planning artifacts, lockfiles). */
 exports.SCOPE_EXCLUSION_PATHSPECS = Object.freeze([
@@ -294,7 +295,8 @@ function isUsableProjectCode(code) {
  * spelling, which is never WIDER than the pre-#5271 pattern, since a literal id can only match a
  * subject naming that exact id.
  */
-function configuredProjectCode(projectDir) {
+function configuredProjectCode(ctx) {
+    const projectDir = ctx.projectRoot;
     const { present, value } = readScopedConfigValue(projectDir, ['project_code']);
     if (!present || typeof value !== 'string')
         return null;
@@ -340,8 +342,9 @@ const SUB_REPO_GIT_HARDENING = [
  * paths, which the repo-root join then reports as missing (a config, not an option, so every git version accepts it).
  */
 const NO_SHOW_SIGNATURE = '--no-show-signature';
-function makeGit(projectDir, runner, leading = []) {
-    return (args, cwd = projectDir) => {
+// `dir` is a directory per call (the project root, or one sub-repo of a `planning.sub_repos` workspace), not a project root.
+function makeGit(dir, runner, leading = []) {
+    return (args, cwd = dir) => {
         const result = runner([...leading, ...args], { cwd });
         if (result.timedOut)
             throw new ScopeUnreadable('git-timeout');
@@ -396,23 +399,25 @@ function isAncestor(git, sha, of) {
  * date, so a history merged from worktree branches is judged by what it descends from. `null` means
  * git could not answer (missing, hung, a bad object): the caller must not read that as "no".
  */
-function commitIsAncestor(projectDir, sha, of, execGit) {
+function commitIsAncestor(ctx, sha, of, execGit) {
+    (0, project_context_cjs_1.requireProjectContext)(ctx, 'commitIsAncestor');
+    const projectDir = ctx.projectRoot;
     if (!isSafeRefArgument(sha) || !isSafeRefArgument(of))
         return null;
     const runner = execGit ?? shell_command_projection_cjs_1.execGit;
     try {
-        const names = readSubRepoNames(projectDir);
+        const names = readSubRepoNames(ctx);
         if (names.length === 0)
-            return isAncestor(makeGit(projectDir, runner), sha, of);
+            return isAncestor(makeGit(ctx.projectRoot, runner), sha, of);
         // #5867: the commits of a `planning.sub_repos` workspace live in the sub-repos (and the
         // workspace root, when it is a repo itself). A repo that does not hold the commit cannot answer
         // (exit 128 -> unanswered). The first repo that holds both commits is authoritative (a clone's
         // answer is the same).
         let rootGit = null;
         try {
-            const rootTop = makeGit(projectDir, runner, SUB_REPO_GIT_HARDENING)(['rev-parse', '--show-toplevel']);
+            const rootTop = makeGit(ctx.projectRoot, runner, SUB_REPO_GIT_HARDENING)(['rev-parse', '--show-toplevel']);
             if (realDir(rootTop) === realDir(projectDir))
-                rootGit = makeGit(projectDir, runner, SUB_REPO_GIT_HARDENING);
+                rootGit = makeGit(ctx.projectRoot, runner, SUB_REPO_GIT_HARDENING);
         }
         catch (error) {
             if (!(error instanceof ScopeUnreadable && error.exitCode === 128))
@@ -420,7 +425,7 @@ function commitIsAncestor(projectDir, sha, of, execGit) {
         }
         const gits = [
             ...(rootGit === null ? [] : [rootGit]),
-            ...names.map((name) => makeGit(containedSubRepoDir(projectDir, name), runner, SUB_REPO_GIT_HARDENING)),
+            ...names.map((name) => makeGit(containedSubRepoDir(ctx, name), runner, SUB_REPO_GIT_HARDENING)),
         ];
         for (const git of gits) {
             try {
@@ -456,7 +461,8 @@ function emptyScope(unit) {
  * spawns git). A blank string is dropped like `detectSubRepos` drops it; any other non-string is
  * `unresolvable`, never silently skipped, because a skipped repo narrows the scope.
  */
-function readSubRepoNames(projectDir) {
+function readSubRepoNames(ctx) {
+    const projectDir = ctx.projectRoot;
     const nested = readScopedConfigValue(projectDir, ['planning', 'sub_repos']);
     const raw = nested.present ? nested.value : readScopedConfigValue(projectDir, ['sub_repos']).value;
     if (!Array.isArray(raw))
@@ -479,7 +485,8 @@ function readSubRepoNames(projectDir) {
     return names;
 }
 /** A sub-repo's directory, which must stay inside the project (realpath containment, symlinks included). */
-function containedSubRepoDir(projectDir, name) {
+function containedSubRepoDir(ctx, name) {
+    const projectDir = ctx.projectRoot;
     const contained = (0, security_cjs_1.tryWithinRoot)(name, projectDir, security_cjs_1.PathAcceptance.RelativeOnly);
     if (contained === null)
         throw new ScopeUnreadable(`sub-repo-escapes-root:${name}`);
@@ -500,10 +507,11 @@ function realDir(dir) {
  * cannot be read, or is not the root of its own repo (git would otherwise answer from a parent),
  * makes the whole scope `unresolvable` and names the repo.
  */
-function openSources(projectDir, names, runner, ref) {
+function openSources(ctx, names, runner, ref) {
+    const projectDir = ctx.projectRoot;
     const sources = [];
     const seen = new Set();
-    const rootGit = makeGit(projectDir, runner, SUB_REPO_GIT_HARDENING);
+    const rootGit = makeGit(ctx.projectRoot, runner, SUB_REPO_GIT_HARDENING);
     try {
         const top = rootGit(['rev-parse', '--show-toplevel']);
         if (realDir(top) === realDir(projectDir)) {
@@ -520,7 +528,7 @@ function openSources(projectDir, names, runner, ref) {
     }
     const rootCovers = seen.has(realDir(projectDir));
     for (const name of names) {
-        const dir = containedSubRepoDir(projectDir, name);
+        const dir = containedSubRepoDir(ctx, name);
         const stat = (0, gate_evidence_cjs_1.statEvidence)(dir);
         if (stat.kind === 'unreadable')
             throw new ScopeUnreadable(`sub-repo-unreadable:${name}:${stat.reason}`);
@@ -607,15 +615,15 @@ function optionsForSource(options, source, split) {
 function withSourcePrefix(commit, prefix) {
     return commit.files === undefined ? commit : { ...commit, files: commit.files.map((f) => withPrefix(prefix, f)) };
 }
-function resolveAcrossSources(projectDir, unit, options, sources, ref) {
+function resolveAcrossSources(ctx, unit, options, sources, ref) {
     if (unit.kind === 'phase')
-        return resolvePhaseAcrossSources(projectDir, unit, options, sources, ref);
+        return resolvePhaseAcrossSources(ctx, unit, options, sources, ref);
     const scope = emptyScope(unit);
     const max = clampMaxCommits(options.maxCommits);
     const split = splitSince(options, sources);
     const found = sources.map((source) => {
         const opts = optionsForSource(options, source, split);
-        const lookup = lookupSubjectCommits(projectDir, unit, emptyScope(unit), source.git, ref, opts);
+        const lookup = lookupSubjectCommits(ctx, unit, emptyScope(unit), source.git, ref, opts);
         const times = commitTimes(source.git, lookup.commits.map((c) => c.sha));
         if (split.time !== null && !split.holders.has(source)) {
             const boundary = split.time;
@@ -690,8 +698,8 @@ function resolveAcrossSources(projectDir, unit, options, sources, ref) {
     }
     return scope;
 }
-function resolvePhaseAcrossSources(projectDir, unit, options, sources, ref) {
-    const gathered = gatherPhase(projectDir, unit);
+function resolvePhaseAcrossSources(ctx, unit, options, sources, ref) {
+    const gathered = gatherPhase(ctx, unit);
     const primary = sources[0];
     if (primary === undefined)
         throw new ScopeUnreadable('no-sources');
@@ -729,7 +737,7 @@ function resolvePhaseAcrossSources(projectDir, unit, options, sources, ref) {
         const part = emptyScope(unit);
         const subset = { ...gathered, refs: assigned.get(source) ?? (active.length === 0 ? gathered.refs : []) };
         const notAfter = split.time !== null && !split.holders.has(source) ? split.time : undefined;
-        resolvePhase(projectDir, unit, part, source.git, ref, optionsForSource(options, source, split), source.repoRoot, subset, source.prefix === '', true, notAfter);
+        resolvePhase(ctx, unit, part, source.git, ref, optionsForSource(options, source, split), source.repoRoot, subset, source.prefix === '', true, notAfter);
         return { source, part };
     });
     const merged = emptyScope(unit);
@@ -769,10 +777,11 @@ function resolvePhaseAcrossSources(projectDir, unit, options, sources, ref) {
     merged.unparsedSummaries = uniqueSorted(pick.flatMap(({ part }) => part.unparsedSummaries));
     return merged;
 }
-function resolveEvaluationScope(projectDir, unit, options = {}) {
+function resolveEvaluationScope(ctx, unit, options = {}) {
+    (0, project_context_cjs_1.requireProjectContext)(ctx, 'resolveEvaluationScope');
     const scope = emptyScope(unit);
     const runner = options.execGit ?? shell_command_projection_cjs_1.execGit;
-    const git = makeGit(projectDir, runner);
+    const git = makeGit(ctx.projectRoot, runner);
     const ref = options.ref ?? 'HEAD';
     try {
         if (!isSafeRefArgument(ref))
@@ -783,15 +792,15 @@ function resolveEvaluationScope(projectDir, unit, options = {}) {
         if (options.allBranches === true && unit.kind === 'phase')
             throw new ScopeUnreadable('all-branches-needs-plan-or-quick');
         // #5867: a `planning.sub_repos` workspace keeps its history in the sub-repos, not at the root.
-        const subRepoNames = readSubRepoNames(projectDir);
+        const subRepoNames = readSubRepoNames(ctx);
         if (subRepoNames.length > 0)
-            return resolveAcrossSources(projectDir, unit, options, openSources(projectDir, subRepoNames, runner, ref), ref);
+            return resolveAcrossSources(ctx, unit, options, openSources(ctx, subRepoNames, runner, ref), ref);
         git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]);
         const repoRoot = git(['rev-parse', '--show-toplevel']);
         if (unit.kind === 'phase')
-            resolvePhase(projectDir, unit, scope, git, ref, options, repoRoot);
+            resolvePhase(ctx, unit, scope, git, ref, options, repoRoot);
         else
-            resolveBySubject(projectDir, unit, scope, git, ref, options, repoRoot);
+            resolveBySubject(ctx, unit, scope, git, ref, options, repoRoot);
         return scope;
     }
     catch (error) {
@@ -1025,10 +1034,10 @@ function phaseRangeBase(git, phaseDir, ref) {
         return null;
     return gitOrNo(git, ['rev-parse', '--verify', '--quiet', `${first}^`]) ?? EMPTY_TREE;
 }
-function gatherPhase(projectDir, unit) {
+function gatherPhase(ctx, unit) {
     let phaseDir = unit.phaseDir ?? '';
     if (unit.phaseDir === undefined) {
-        const located = (0, gate_phase_context_cjs_1.resolvePhaseDir)(projectDir, unit.phase);
+        const located = (0, gate_phase_context_cjs_1.resolvePhaseDir)(ctx, unit.phase);
         if (located.kind === 'unreadable')
             throw new ScopeUnreadable(`phase-dir-lookup-failed:${located.reason}`);
         if (located.kind === 'found')
@@ -1067,8 +1076,8 @@ function gatherPhase(projectDir, unit) {
  * a repo whose own ids add nothing returns an empty `none` scope instead of degrading (`partial`),
  * because another repo may have the phase's files.
  */
-function resolvePhase(projectDir, unit, scope, git, ref, options, repoRoot, gathered, anchored = true, partial = false, notAfter) {
-    const { phaseDir, refs, summaryCount, unparsed } = gathered ?? gatherPhase(projectDir, unit);
+function resolvePhase(ctx, unit, scope, git, ref, options, repoRoot, gathered, anchored = true, partial = false, notAfter) {
+    const { phaseDir, refs, summaryCount, unparsed } = gathered ?? gatherPhase(ctx, unit);
     scope.unparsedSummaries = [...unparsed].sort();
     // Resolve each listed id to a full sha reachable from the ref (and, for wave scoping, newer than `since`).
     const shas = [];
@@ -1158,7 +1167,7 @@ function resolvePhase(projectDir, unit, scope, git, ref, options, repoRoot, gath
     finalizeFiles(scope, repoRoot, rangeFiles(git, scope.rangeBase, ref));
 }
 /** The plan/quick unit's matching commits (newest first, subject-anchored, `since` applied). */
-function lookupSubjectCommits(projectDir, unit, scope, git, ref, options) {
+function lookupSubjectCommits(ctx, unit, scope, git, ref, options) {
     const withBody = options.includeBody === true;
     // Refuse rather than truncate: a silently dropped positive pathspec narrows the match.
     const pathspecs = options.pathspecs ?? [];
@@ -1182,7 +1191,7 @@ function lookupSubjectCommits(projectDir, unit, scope, git, ref, options) {
     const grepArgs = [];
     let anchored = null;
     if (unit.kind === 'plan') {
-        const pattern = planSubjectPattern(unit.planId, configuredProjectCode(projectDir));
+        const pattern = planSubjectPattern(unit.planId, configuredProjectCode(ctx));
         if (pattern === null)
             throw new ScopeUnreadable('invalid-plan-id');
         grepArgs.push('--extended-regexp', `--grep=${pattern}`);
@@ -1251,8 +1260,8 @@ function finishSubjectScope(scope, git, commits, parentsOf, options, repoRoot) {
     else if (scope.changedFiles.length === 0)
         scope.reason = mergeCount === result.length ? 'merge-only' : 'empty-after-exclusions';
 }
-function resolveBySubject(projectDir, unit, scope, git, ref, options, repoRoot) {
-    const { commits, parentsOf } = lookupSubjectCommits(projectDir, unit, scope, git, ref, options);
+function resolveBySubject(ctx, unit, scope, git, ref, options, repoRoot) {
+    const { commits, parentsOf } = lookupSubjectCommits(ctx, unit, scope, git, ref, options);
     finishSubjectScope(scope, git, commits, parentsOf, options, repoRoot);
 }
 // ─── The `check evaluation-scope` verb ────────────────────────────────────────
@@ -1331,6 +1340,8 @@ function parseScopeArgs(args) {
 }
 /** `check evaluation-scope` — argv after the verb. A resolver, not a policy: it never blocks. */
 function evaluateEvaluationScope(input) {
+    (0, project_context_cjs_1.requireProjectContext)(input.ctx, 'evaluateEvaluationScope');
+    const ctx = input.ctx;
     const parsed = parseScopeArgs(input.args);
     if (typeof parsed === 'string') {
         return (0, gate_verdict_cjs_1.gateUsageFailure)(gate_verdict_cjs_1.GATE_FAILURE_CODE.USAGE, `check evaluation-scope: ${parsed}`);
@@ -1339,12 +1350,12 @@ function evaluateEvaluationScope(input) {
     let unit = parsed.unit;
     if (unit.kind === 'phase' && unit.phaseDir !== undefined) {
         // `--phase-dir` is caller-supplied: it must stay inside the project (realpath containment).
-        const contained = (0, gate_phase_context_cjs_1.resolveContainedPath)(unit.phaseDir, input.projectDir);
+        const contained = (0, gate_phase_context_cjs_1.resolveContainedPath)(unit.phaseDir, ctx);
         if ((0, gate_verdict_cjs_1.isGateUsageFailure)(contained))
             return contained;
         unit = { kind: 'phase', phase: '', phaseDir: contained };
     }
-    const scope = resolveEvaluationScope(input.projectDir, unit, options);
+    const scope = resolveEvaluationScope(ctx, unit, options);
     // An unresolvable scope is "could not look" (a missing git, a timeout): outcome `unreadable`, exit
     // UNAVAILABLE, never a pass-shaped exit 0 (#5170). The payload is unchanged.
     if (scope.status === 'unresolvable')

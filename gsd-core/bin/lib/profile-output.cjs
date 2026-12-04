@@ -30,6 +30,7 @@ const runtime_homes_cjs_1 = require("./runtime-homes.cjs");
 const runtime_slash_cjs_1 = require("./runtime-slash.cjs");
 const runtime_name_policy_cjs_1 = require("./runtime-name-policy.cjs");
 const frontmatter_fence_cjs_1 = require("./frontmatter-fence.cjs");
+const project_context_cjs_1 = require("./project-context.cjs");
 // ─── Constants ────────────────────────────────────────────────────────────────
 const DIMENSION_KEYS = [
     'communication_style', 'decision_speed', 'explanation_depth',
@@ -666,7 +667,7 @@ function cmdWriteProfile(cwd, options, raw) {
         // dir and never found it. Mirrors cmdGenerateDevPreferences' runtime resolution.
         let effectiveRuntime = 'claude';
         try {
-            const config = loadConfig(cwd);
+            const config = loadConfig((0, project_context_cjs_1.contextForRoot)(cwd));
             effectiveRuntime = (0, runtime_name_policy_cjs_1.resolveRuntimeNameFromCandidates)(process.env['GSD_RUNTIME'], config['runtime'], 'claude') || 'claude';
         }
         catch {
@@ -827,7 +828,7 @@ function cmdGenerateDevPreferences(cwd, options, raw) {
     if (!outputPath) {
         let effectiveRuntime = 'claude';
         try {
-            const config = loadConfig(cwd);
+            const config = loadConfig((0, project_context_cjs_1.contextForRoot)(cwd));
             effectiveRuntime = (0, runtime_name_policy_cjs_1.resolveRuntimeNameFromCandidates)(process.env['GSD_RUNTIME'], config['runtime'], 'claude') || 'claude';
         }
         catch {
@@ -940,7 +941,7 @@ function cmdGenerateClaudeProfile(cwd, options, raw) {
     //   write to CLAUDE.md even if a prior Claude setup left claude_md_path).
     let config = {};
     try {
-        config = loadConfig(cwd);
+        config = loadConfig((0, project_context_cjs_1.contextForRoot)(cwd));
     }
     catch { /* use defaults */ }
     const effectiveRuntime = (0, runtime_name_policy_cjs_1.resolveRuntimeNameFromCandidates)(process.env['GSD_RUNTIME'], config['runtime']);
@@ -1044,7 +1045,7 @@ function cmdGenerateClaudeMd(cwd, options, raw) {
     // config value or `--output` still wins.
     let configClaudeMdPath = '.claude/CLAUDE.md';
     try {
-        const config = loadConfig(cwd);
+        const config = loadConfig((0, project_context_cjs_1.contextForRoot)(cwd));
         if (config['claude_md_path'])
             configClaudeMdPath = config['claude_md_path'];
         if (config['claude_md_assembly'])

@@ -12,7 +12,24 @@
  * already sits inside one with `worktree-safety.cts`).
  */
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.contextOfRootInput = contextOfRootInput;
 exports.projectRootOf = projectRootOf;
+/**
+ * The `ProjectContext` a `RootInput` stands for (#6935): a context is itself; a string root, the transitional input, becomes
+ * the context whose `projectRoot` is exactly that string (`contextForRoot`, no walk up to an ancestor `.planning`), so the
+ * directory the active-workstream store reads does not change. `project-context.cjs` is required here, at call time, because
+ * this module is a leaf that `planning-workspace.cts` loads before it. Throws a TypeError for anything else. #6898 removes the
+ * string form of `RootInput`, and this reduces to the identity.
+ */
+function contextOfRootInput(input) {
+    if (typeof input === 'string') {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports -- #6935 lazy require: this leaf loads before project-context.cts
+        const projectContextMod = require('./project-context.cjs');
+        return projectContextMod.contextForRoot(input);
+    }
+    projectRootOf(input);
+    return input;
+}
 /** The project root string a `RootInput` stands for. Throws a TypeError for anything else. */
 function projectRootOf(input) {
     if (typeof input === 'string')

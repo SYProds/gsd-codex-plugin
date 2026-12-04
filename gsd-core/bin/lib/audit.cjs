@@ -791,7 +791,7 @@ function listAuditPhaseTargets(planDir, cwd) {
     // getAllArchivedPhaseDirs helper (root + every workstream, distinct
     // '<ws>/<version>' labels) owns that walk.
     try {
-        for (const archived of getAllArchivedPhaseDirs(cwd)) {
+        for (const archived of getAllArchivedPhaseDirs((0, project_context_cjs_1.contextForRoot)(cwd))) {
             targets.push({ dir: archived.name, fullPath: archived.fullPath, milestone: archived.milestone });
         }
     }

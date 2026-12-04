@@ -48,6 +48,7 @@ const { output, ERROR_REASON } = ioMod;
 const error = ioMod.error;
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const configLoaderMod = require("./config-loader.cjs");
+const project_context_cjs_1 = require("./project-context.cjs");
 const { loadConfig } = configLoaderMod;
 // ─── Constants ────────────────────────────────────────────────────────────
 /** Maximum entries accepted in one request. Exactly this many are accepted. */
@@ -102,7 +103,7 @@ function normalizeRepoPath(raw) {
     return kept.length === 0 ? null : kept.join('/');
 }
 function readSubRepos(cwd) {
-    const config = loadConfig(cwd);
+    const config = loadConfig((0, project_context_cjs_1.contextForRoot)(cwd));
     const raw = config['sub_repos'];
     const out = new Set();
     if (!Array.isArray(raw))

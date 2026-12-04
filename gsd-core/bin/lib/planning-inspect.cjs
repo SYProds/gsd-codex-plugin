@@ -1070,7 +1070,8 @@ function extractDependencyTokens(sectionBody, phaseIdConvention) {
  * sibling phase whose TITLE merely mentions this phase's number is never
  * hijacked.
  */
-function findPhaseRoadmapSection(cwd, roadmapText, phaseId, directoryContext) {
+function findPhaseRoadmapSection(ctx, roadmapText, phaseId, directoryContext) {
+    const cwd = ctx.projectRoot;
     const scoped = extractCurrentMilestone(roadmapText, cwd);
     const headingRe = new RegExp(`^(?:\\[[^\\]]{1,200}\\]\\s*)?Phase\\s+${phaseMarkdownRegexSource(phaseId, directoryContext)}(?=[\\s:(]|$)`, 'i');
     const section = collectSection(scoped, (h) => headingRe.test(h.text));
@@ -1097,7 +1098,7 @@ function findPhaseRoadmapSection(cwd, roadmapText, phaseId, directoryContext) {
  * `readDocument(paths.roadmap)` read, keeps both the read path and the
  * "found vs missing vs unreadable" distinction singular.
  */
-function buildPhaseGoalAndDependencies(cwd, roadmapDoc, phaseId, phaseDirLabel, phaseIdConvention, diagnostics, directoryContext) {
+function buildPhaseGoalAndDependencies(ctx, roadmapDoc, phaseId, phaseDirLabel, phaseIdConvention, diagnostics, directoryContext) {
     if (!roadmapDoc.readable || roadmapDoc.text === null) {
         diagnostics.push({
             code: INSPECT_DIAGNOSTIC.ROADMAP_UNSCOPED,
@@ -1120,7 +1121,7 @@ function buildPhaseGoalAndDependencies(cwd, roadmapDoc, phaseId, phaseDirLabel, 
             dependencies: { value: [], scope: SCOPE.UNSCOPED },
         };
     }
-    const sectionBody = findPhaseRoadmapSection(cwd, roadmapDoc.text, phaseId, directoryContext);
+    const sectionBody = findPhaseRoadmapSection(ctx, roadmapDoc.text, phaseId, directoryContext);
     if (sectionBody === null) {
         diagnostics.push({
             code: INSPECT_DIAGNOSTIC.ROADMAP_UNSCOPED,
@@ -1138,8 +1139,9 @@ function buildPhaseGoalAndDependencies(cwd, roadmapDoc, phaseId, phaseDirLabel, 
     };
 }
 // ─── Entry points ─────────────────────────────────────────────────────────────
-function buildPlanningInspect(cwd) {
-    return buildPlanningInspectResult(cwd).payload;
+function buildPlanningInspect(ctx) {
+    (0, project_context_cjs_1.requireProjectContext)(ctx, 'buildPlanningInspect');
+    return buildPlanningInspectResult(ctx).payload;
 }
 /**
  * #5118: the inspect payload plus the first verification report whose
@@ -1148,7 +1150,8 @@ function buildPlanningInspect(cwd) {
  * inspect` fails with it instead of printing an answer computed over a
  * report the owner refused.
  */
-function buildPlanningInspectResult(cwd) {
+function buildPlanningInspectResult(ctx) {
+    const cwd = ctx.projectRoot;
     let statusError = null;
     const diagnostics = [];
     const paths = planningPaths(cwd);
@@ -1161,7 +1164,7 @@ function buildPlanningInspectResult(cwd) {
             detail: 'No .planning/ directory; every section below is an empty non-answer, not an empty project.',
         });
     }
-    const snapshot = buildPlanningSnapshot(cwd);
+    const snapshot = buildPlanningSnapshot(ctx);
     const directoryContext = snapshot.directoryContext;
     if (snapshot.milestone.scope !== SCOPE.COMPLETE) {
         diagnostics.push({
@@ -1251,7 +1254,7 @@ function buildPlanningInspectResult(cwd) {
         const custom = phaseIdMod.customPhaseQuery(phase.dir, directoryContext);
         const owner = custom && phaseIdMod.customPhaseDirectoryParts(phase.dir, custom);
         const phaseId = owner ? owner.id : token ? token[1] : null;
-        const { goal, dependencies } = buildPhaseGoalAndDependencies(cwd, roadmapDoc, phaseId, phase.dir, phaseIdConvention, diagnostics, directoryContext);
+        const { goal, dependencies } = buildPhaseGoalAndDependencies(ctx, roadmapDoc, phaseId, phase.dir, phaseIdConvention, diagnostics, directoryContext);
         // `uat.foldScope`, NOT `uat.scope` (#3078 round-8). The two currently
         // agree at every call site — see `buildUatRows` for why the field is
         // still kept separate — so folding either one here produces the same
@@ -1354,8 +1357,9 @@ function buildPlanningInspectResult(cwd) {
  * returned as `@file:<path>`, which `gsd-tools`' `resolveAtFileOutput` resolves
  * transparently on stdout. Bypassing `output()` would lose that for free.
  */
-function cmdPlanningInspect(cwd, raw) {
-    const { payload, statusError } = buildPlanningInspectResult(cwd);
+function cmdPlanningInspect(ctx, raw) {
+    (0, project_context_cjs_1.requireProjectContext)(ctx, 'cmdPlanningInspect');
+    const { payload, statusError } = buildPlanningInspectResult(ctx);
     // #5118: a read-only aggregate over a refused report prints nothing and
     // fails with the error's own reason (`verification_status_invalid`).
     if (statusError)

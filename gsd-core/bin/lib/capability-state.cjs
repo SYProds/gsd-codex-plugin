@@ -50,6 +50,7 @@ const { readActiveProfile, loadSkillsManifest, resolveProfile, parseRequires, pa
 const ledgerMod = require("./capability-ledger.cjs");
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const surfaceMod = require("./surface.cjs");
+const project_context_cjs_1 = require("./project-context.cjs");
 const { resolveSurface } = surfaceMod;
 // ─── Prototype-pollution guard (inline literal, CodeQL barrier) ───────────────
 function _isSafePropKey(key) {
@@ -555,7 +556,7 @@ function resolveCapabilityRuntimeState(cwd, runtimeConfigDir, configOverride, ru
     }
     else {
         try {
-            config = loadConfig(cwd);
+            config = loadConfig((0, project_context_cjs_1.contextForRoot)(cwd));
         }
         catch {
             config = {};

@@ -26,6 +26,7 @@ exports.walkUpForPlanning = walkUpForPlanning;
 exports.parseGitConfig = parseGitConfig;
 exports.readGitLayout = readGitLayout;
 exports.resolveProjectContext = resolveProjectContext;
+exports.contextForRoot = contextForRoot;
 exports.legacyDispatchCwd = legacyDispatchCwd;
 exports.requirePlanningArtifactPath = requirePlanningArtifactPath;
 exports.requireProjectContext = requireProjectContext;
@@ -912,6 +913,21 @@ function resolveProjectContext(startDir, opts = {}) {
         isLinkedWorktree,
         provenance,
     });
+}
+/**
+ * #6932 (2c-3 program of #6898): the ProjectContext whose `projectRoot` is `path.resolve(root)`, with no walk up to
+ * an ancestor `.planning` and no main-checkout fallback. A caller in a subsystem that has not converted yet still
+ * holds a string root that the old code used as that directory; this hands it to a converted function without
+ * changing which directory is read. The root must be a string. An empty string names the working directory, as it
+ * did when it was joined onto paths (`path.join('', '.planning')` is `.planning`), so it is passed as `.` rather
+ * than falling through to the ancestor walk, which `resolveProjectContext` does for a falsy `explicit`.
+ * Transitional: each later tranche passes its own `ctx` instead, and #6898 deletes this.
+ */
+function contextForRoot(root) {
+    if (typeof root !== 'string') {
+        throw new TypeError(`contextForRoot: a project root string is required; got ${root === null ? 'null' : typeof root}`);
+    }
+    return resolveProjectContext(root, { explicit: root === '' ? '.' : root });
 }
 /**
  * Transitional cwd for SKIP_ROOT_RESOLUTION commands and the workstream

@@ -38,6 +38,7 @@ const phaseIdMod = require("./phase-id.cjs");
 const { scopeToPhase } = phaseIdMod;
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const planningScopeMod = require("./planning-scope.cjs");
+const project_context_cjs_1 = require("./project-context.cjs");
 const { SCOPE } = planningScopeMod;
 /**
  * Parse REQ-IDs from REQUIREMENTS.md content.
@@ -157,7 +158,8 @@ function parseJsonEvidence(text, span) {
  * silently switched off), and is reported in `unreadable` so the verdict is never a clean pass
  * (#5170, ADR-5057 §4).
  */
-function readGate(cwd) {
+function readGate(ctx) {
+    const cwd = ctx.projectRoot;
     const cfgPath = planningWorkspace.projectConfigPath(cwd);
     // Bounded read (#5759): a FIFO/device/oversized config is `unreadable` (reported), never waited on.
     let text;
@@ -325,9 +327,11 @@ function normalizePhaseReqIds(rawVal) {
     const filtered = expanded.filter(t => PHASE_REQ_ID_SHAPE_RE.test(t));
     return filtered.length === 0 ? null : filtered;
 }
-function runGapAnalysis(cwd, phaseDir, options = {}) {
+function runGapAnalysis(ctx, phaseDir, options = {}) {
+    (0, project_context_cjs_1.requireProjectContext)(ctx, 'runGapAnalysis');
+    const cwd = ctx.projectRoot;
     const phaseReqIds = normalizePhaseReqIds(options.phaseReqIds);
-    const gate = readGate(cwd);
+    const gate = readGate(ctx);
     const unreadable = [...gate.unreadable];
     const unreadableField = () => (unreadable.length > 0 ? { unreadable } : {});
     if (!gate.enabled) {
@@ -514,7 +518,8 @@ function runGapAnalysis(cwd, phaseDir, options = {}) {
         ...unreadableField(),
     };
 }
-function cmdGapAnalysis(cwd, args, raw) {
+function cmdGapAnalysis(ctx, args, raw) {
+    (0, project_context_cjs_1.requireProjectContext)(ctx, 'cmdGapAnalysis');
     const idx = args.indexOf('--phase-dir');
     if (idx === -1 || !args[idx + 1]) {
         error('Usage: gap-analysis --phase-dir <path-to-phase-directory>');
@@ -524,7 +529,7 @@ function cmdGapAnalysis(cwd, args, raw) {
     // Absent → compare the whole REQUIREMENTS.md (back-compat).
     const reqIdx = args.indexOf('--phase-req-ids');
     const phaseReqIds = reqIdx === -1 ? undefined : (args[reqIdx + 1] ?? '');
-    const result = runGapAnalysis(cwd, phaseDir, { phaseReqIds });
+    const result = runGapAnalysis(ctx, phaseDir, { phaseReqIds });
     output(result, raw, result.table || result.summary);
 }
 module.exports = {

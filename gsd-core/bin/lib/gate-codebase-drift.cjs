@@ -228,11 +228,11 @@ function runCodebaseDriftGate(ctx) {
     // key. Read the workflow-scoped keys through the quiet gate-config reader (the dot-path
     // resolver `config-get workflow.*` shares: workstream config first, then the project
     // root's; a missing or malformed config is "key absent", nothing is printed).
-    const configuredThreshold = (0, gate_config_cjs_1.readWorkflowConfigValue)(projectRoot, 'workflow.drift_threshold').value;
+    const configuredThreshold = (0, gate_config_cjs_1.readWorkflowConfigValue)(ctx, 'workflow.drift_threshold').value;
     const threshold = Number.isInteger(configuredThreshold) && configuredThreshold >= 1
         ? configuredThreshold
         : 3;
-    const action = (0, gate_config_cjs_1.readWorkflowConfigValue)(projectRoot, 'workflow.drift_action').value === 'auto-remap' ? 'auto-remap' : 'warn';
+    const action = (0, gate_config_cjs_1.readWorkflowConfigValue)(ctx, 'workflow.drift_action').value === 'auto-remap' ? 'auto-remap' : 'warn';
     const driftResult = drift['detectDrift']({
         addedFiles: added,
         modifiedFiles: modified,

@@ -32,6 +32,7 @@ const agentInstallCheck = require("./agent-install-check.cjs");
 const { checkAgentsInstalled } = agentInstallCheck;
 const runtime_slash_cjs_1 = require("./runtime-slash.cjs");
 const shell_command_projection_cjs_1 = require("./shell-command-projection.cjs");
+const project_context_cjs_1 = require("./project-context.cjs");
 // ─── Constants ────────────────────────────────────────────────────────────────
 const GSD_MARKER = '<!-- generated-by: gsd-doc-writer -->';
 const SKIP_DIRS = new Set([
@@ -245,9 +246,10 @@ function detectMonorepoWorkspaces(cwd) {
  * node gsd-tools.cjs docs-init --raw
  */
 function cmdDocsInit(cwd, raw) {
-    const config = loadConfig(cwd);
+    const rootCtx = (0, project_context_cjs_1.contextForRoot)(cwd);
+    const config = loadConfig(rootCtx);
     const result = {
-        doc_writer_model: resolveModelInternal(cwd, 'gsd-doc-writer'),
+        doc_writer_model: resolveModelInternal(rootCtx, 'gsd-doc-writer'),
         commit_docs: (config.commit_docs === undefined ? false : config.commit_docs),
         existing_docs: scanExistingDocs(cwd),
         project_type: detectProjectType(cwd),

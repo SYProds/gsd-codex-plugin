@@ -598,20 +598,19 @@ function createPlanningWorkspace(rootInput, opts = {}) {
         },
         activeWorkstream: {
             get() {
-                return getStoredActiveWorkstream(cwd, opts);
+                return getStoredActiveWorkstream((0, root_input_cjs_1.contextOfRootInput)(rootInput), opts);
             },
             set(name) {
-                setStoredActiveWorkstream(cwd, name, opts);
+                setStoredActiveWorkstream((0, root_input_cjs_1.contextOfRootInput)(rootInput), name, opts);
             },
             clear() {
-                clearStoredActiveWorkstream(cwd, opts);
+                clearStoredActiveWorkstream((0, root_input_cjs_1.contextOfRootInput)(rootInput), opts);
             },
         },
     };
 }
 function getActiveWorkstream(rootInput) {
-    const cwd = (0, root_input_cjs_1.projectRootOf)(rootInput);
-    return getStoredActiveWorkstream(cwd);
+    return getStoredActiveWorkstream((0, root_input_cjs_1.contextOfRootInput)(rootInput));
 }
 // #3579 root-cause fix: read-only sibling of getActiveWorkstream, thin
 // pass-through to active-workstream-store's non-mutating peek. Callers that
@@ -625,12 +624,10 @@ function getActiveWorkstream(rootInput) {
 // still happens — exactly once, wherever the real consuming call site invokes
 // getActiveWorkstream — this sibling just avoids triggering it prematurely.
 function peekActiveWorkstream(rootInput) {
-    const cwd = (0, root_input_cjs_1.projectRootOf)(rootInput);
-    return peekStoredActiveWorkstream(cwd);
+    return peekStoredActiveWorkstream((0, root_input_cjs_1.contextOfRootInput)(rootInput));
 }
 function setActiveWorkstream(rootInput, name) {
-    const cwd = (0, root_input_cjs_1.projectRootOf)(rootInput);
-    setStoredActiveWorkstream(cwd, name);
+    setStoredActiveWorkstream((0, root_input_cjs_1.contextOfRootInput)(rootInput), name);
 }
 // #3579 item 1: read-only diagnostic sibling of getActiveWorkstream, thin
 // pass-through to active-workstream-store's chain walk. Lets the #1912/#2028
@@ -638,8 +635,7 @@ function setActiveWorkstream(rootInput, name) {
 // all" from "a marker exists but didn't resolve" without duplicating the
 // resolution predicate.
 function diagnoseUnresolvedActiveWorkstream(rootInput) {
-    const cwd = (0, root_input_cjs_1.projectRootOf)(rootInput);
-    return diagnoseUnresolvedStoredActiveWorkstream(cwd);
+    return diagnoseUnresolvedStoredActiveWorkstream((0, root_input_cjs_1.contextOfRootInput)(rootInput));
 }
 // #3579 item 1: human-readable clause for diagnoseUnresolvedActiveWorkstream's
 // `reason`, shared by the init.progress and phase.complete fail-safe guards so

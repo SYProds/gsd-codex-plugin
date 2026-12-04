@@ -107,7 +107,10 @@ function _readGitKey(config, field) {
  * drive `loadConfig` instead; the seam's own tests are scoped to normalization
  * and shape validation, which is all it reproduces (#3648 review Major 3).
  */
-function readEffectiveGitConfig(cwd, deps) {
+function readEffectiveGitConfig(root, deps) {
+    // One root: a caller holding the resolved context passes it; the exported string APIs pass their string, which is
+    // wrapped only where the loader needs a context.
+    const cwd = typeof root === 'string' ? root : root.projectRoot;
     let config = {};
     if (deps?.readFile && !deps.loadConfig) {
         const raw = deps.readFile(configLoader.rootConfigPath(cwd));
@@ -128,7 +131,7 @@ function readEffectiveGitConfig(cwd, deps) {
     }
     else {
         try {
-            config = (deps?.loadConfig ?? loadConfigSeam)(cwd, { persist: false });
+            config = (deps?.loadConfig ?? loadConfigSeam)(typeof root === 'string' ? (0, project_context_cjs_1.contextForRoot)(cwd) : root, { persist: false });
         }
         catch { /* configuration loading is fail-soft for branch resolution */ }
     }
@@ -497,7 +500,7 @@ function cmdGitBaseBranch(ctx, args, deps) {
     if (args.length > 0) {
         error(`Unknown flag for git.base-branch: ${args[0]}`, ERROR_REASON.USAGE);
     }
-    const { baseBranch: configuredBase } = readEffectiveGitConfig(ctx.projectRoot, deps);
+    const { baseBranch: configuredBase } = readEffectiveGitConfig(ctx, deps);
     const { branch, verified } = resolveBaseBranchDiagnosticsWithConfig(ctx.worktreeRoot, configuredBase, deps);
     if (!verified) {
         const writeDiagnostic = deps?.writeDiagnostic ?? ((s) => process.stderr.write(s));

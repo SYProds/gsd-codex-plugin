@@ -49,6 +49,7 @@ const planningWorkspaceMod = require("./planning-workspace.cjs");
 const configFileReadMod = require("./config-file-read.cjs");
 const { readConfigFileBounded } = configFileReadMod;
 const runtime_slash_cjs_1 = require("./runtime-slash.cjs");
+const project_context_cjs_1 = require("./project-context.cjs");
 // ─── Implementation ───────────────────────────────────────────────────────────
 /**
  * Write-side capability state mutator.
@@ -249,7 +250,7 @@ function setCapabilityState(cwd, runtimeConfigDir, desired, opts) {
     }
     // ── Config writes (once, batched) ─────────────────────────────────────────
     if (pendingGateWrites.length > 0) {
-        setConfigValues(cwd, pendingGateWrites);
+        setConfigValues((0, project_context_cjs_1.contextForRoot)(cwd), pendingGateWrites);
     }
     // State-only callers preserve the existing direct-write behavior. A caller
     // that requests materialization lets applySurface publish the candidate only

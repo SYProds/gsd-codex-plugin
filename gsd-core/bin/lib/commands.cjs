@@ -361,7 +361,7 @@ function cmdHistoryDigest(cwd, raw) {
     // Collect all phase directories: archived + current
     const allPhaseDirs = [];
     // Add archived phases first (oldest milestones first)
-    const archived = getArchivedPhaseDirs(cwd);
+    const archived = getArchivedPhaseDirs((0, project_context_cjs_1.contextForRoot)(cwd));
     for (const a of archived) {
         allPhaseDirs.push({ name: a.name, fullPath: a.fullPath, milestone: a.milestone });
     }
@@ -459,7 +459,8 @@ function cmdResolveModel(cwd, agentType, raw, fallbackAgent) {
     if (!agentType) {
         error('agent-type required');
     }
-    const config = loadConfig(cwd);
+    const rootCtx = (0, project_context_cjs_1.contextForRoot)(cwd);
+    const config = loadConfig(rootCtx);
     const profile = config['model_profile'] || 'balanced';
     // #6213: a hinted executor with no model_overrides entry and no catalog tier would otherwise
     // resolve to the generic profile alias. With `--fallback-agent <catalog role>` it resolves as
@@ -476,9 +477,9 @@ function cmdResolveModel(cwd, agentType, raw, fallbackAgent) {
         resolveAs = fallbackAgent;
         appliedFallback = fallbackAgent;
     }
-    const model = resolveModelInternal(cwd, resolveAs);
+    const model = resolveModelInternal(rootCtx, resolveAs);
     // The effort belongs to the hinted agent, not to the fallback role whose model it borrows.
-    const effort = resolveEffortInternal(cwd, agentType);
+    const effort = resolveEffortInternal(rootCtx, agentType);
     // Own-property guard: agentType is an unvalidated CLI positional, so a
     // prototype-chain value ("toString", "constructor") would otherwise return
     // an inherited truthy member from this plain object and misreport a
@@ -488,7 +489,7 @@ function cmdResolveModel(cwd, agentType, raw, fallbackAgent) {
     // every `--pick model` / `--pick profile` / `--raw` consumer is unaffected. It
     // exists because the model id is deliberately blank under resolve_model_ids:"omit",
     // which leaves a tier-sensitive guard with nothing to read.
-    const tier = resolveTierInternal(cwd, resolveAs);
+    const tier = resolveTierInternal(rootCtx, resolveAs);
     const result = agentModels
         ? { model, profile, effort, tier }
         : { model, profile, effort, tier, unknown_agent: true };
@@ -499,7 +500,7 @@ function cmdResolveGranularity(cwd, phaseType, raw, override) {
         error('phase-type required');
     }
     assertValidGranularityOverride(override, error);
-    const granularity = resolveGranularityInternal(cwd, phaseType, override);
+    const granularity = resolveGranularityInternal((0, project_context_cjs_1.contextForRoot)(cwd), phaseType, override);
     const result = (VALID_PHASE_TYPES).has(phaseType)
         ? { granularity, phase_type: phaseType }
         : { granularity, phase_type: phaseType, unknown_phase_type: true };
@@ -519,16 +520,17 @@ function cmdResolveExecution(cwd, agentType, raw, opts) {
     if (!agentType) {
         error('agent-type required');
     }
+    const rootCtx = (0, project_context_cjs_1.contextForRoot)(cwd);
     opts = opts || {};
-    const config = loadConfig(cwd);
+    const config = loadConfig(rootCtx);
     const profile = config['model_profile'] || 'balanced';
     // #2068: resolve the model per-attempt so dynamic_routing ESCALATES the MODEL
     // (heavy tier) alongside effort. The FIRST-spawn tier now comes from
     // resolveModelInternal's own dynamic_routing step (#4505), so the absent-attempt
     // branch below reaches it too — this gate is only about escalation.
     let model = (opts.attempt !== undefined && opts.attempt !== null)
-        ? resolveModelForTier(cwd, agentType, opts.attempt)
-        : resolveModelInternal(cwd, agentType);
+        ? resolveModelForTier(rootCtx, agentType, opts.attempt)
+        : resolveModelInternal(rootCtx, agentType);
     // #2296: when the caller reports WHY the previous attempt failed, consult the
     // provider-escalation ladder. Only a quota/rate-limit class warrants it — a
     // heavier tier on the same throttled provider is still throttled, so this
@@ -537,7 +539,7 @@ function cmdResolveExecution(cwd, agentType, raw, opts) {
     let escalation;
     if (opts.failureClass !== undefined) {
         const applicable = opts.failureClass === AGENT_FAILURE_CLASSES.QUOTA_EXCEEDED;
-        const resolved = resolveProviderEscalation(cwd, agentType, opts.attempt, applicable);
+        const resolved = resolveProviderEscalation(rootCtx, agentType, opts.attempt, applicable);
         if (resolved.escalated)
             model = resolved.to;
         escalation = { class: opts.failureClass, ...resolved };
@@ -549,9 +551,9 @@ function cmdResolveExecution(cwd, agentType, raw, opts) {
     if (typeof opts.fastModeOverride === 'boolean')
         fastModeOpts['override'] = opts.fastModeOverride;
     const effort = (opts.attempt !== undefined && opts.attempt !== null)
-        ? resolveEffortForTier(cwd, agentType, opts.attempt)
-        : resolveEffortInternal(cwd, agentType, effortOpts);
-    const fastMode = resolveFastModeInternal(cwd, agentType, fastModeOpts);
+        ? resolveEffortForTier(rootCtx, agentType, opts.attempt)
+        : resolveEffortInternal(rootCtx, agentType, effortOpts);
+    const fastMode = resolveFastModeInternal(rootCtx, agentType, fastModeOpts);
     const runtime = config['runtime'] || 'claude';
     // #3007: pass the resolved model so the per-model advertised-effort ceiling
     // (CODEX_MODEL_EFFORT) is reachable from this production seam. `model` may
@@ -791,7 +793,7 @@ function removeEffortFrontmatter(content) {
 function cmdEffortSync(cwd, raw, opts) {
     opts = opts || {};
     const dryRun = opts.dryRun !== false;
-    const config = loadConfig(cwd);
+    const config = loadConfig((0, project_context_cjs_1.contextForRoot)(cwd));
     const runtime = opts.runtime || config['runtime'] || 'claude';
     // ADR-2313 D7 (#3243) — Codex gets its own `.toml` sync path (strip a stale
     // Anthropic/tier `model` and an orphaned `model_reasoning_effort`, leaving a
@@ -1908,7 +1910,7 @@ function rebaseToWorktree(ctx, declared) {
  * gitignore probe read the project root (ADR-4908 section 3).
  */
 function commitDocsPolicyFor(ctx, config, files) {
-    return resolveCommitDocsPolicy(config, detectPhaseNumberFromFiles(files), () => isGitIgnored(ctx.projectRoot, '.planning'));
+    return resolveCommitDocsPolicy(config, detectPhaseNumberFromFiles(files), () => isGitIgnored(ctx, '.planning'));
 }
 function cmdCommit(ctx, message, files, raw, amend, noVerify, filesRemoved) {
     (0, project_context_cjs_1.requireProjectContext)(ctx, 'cmdCommit');
@@ -1927,7 +1929,7 @@ function cmdCommit(ctx, message, files, raw, amend, noVerify, filesRemoved) {
         const { sanitizeForPrompt } = require('./security.cjs');
         sanitizedMessage = sanitizeForPrompt(sanitizedMessage);
     }
-    const config = loadConfig(planningCwd);
+    const config = loadConfig(ctx);
     // Check commit_docs config — #3587: resolved through the tier 1
     // (phase_commit_docs.<phase-id>) → tier 2 (commit_docs) → tier 3 (.gitignore)
     // → tier 4 (default) precedence chain; see resolveCommitDocsPolicy above.
@@ -1987,7 +1989,7 @@ function cmdCommit(ctx, message, files, raw, amend, noVerify, filesRemoved) {
             // phase — the phase arm must never branch-mutate for it (isSentinelPhaseId
             // is the invariant's single owner, src/phase-id.cts).
             if (phaseNum && !isSentinelPhaseId(phaseNum)) {
-                const phaseInfo = findPhaseInternal(planningCwd, phaseNum, undefined, phaseDirectoryOptions(planningCwd, config));
+                const phaseInfo = findPhaseInternal(ctx, phaseNum, undefined, phaseDirectoryOptions(ctx, config));
                 if (phaseInfo) {
                     // #4126: shared with init.cts's cmdInitExecutePhase branch_name field
                     // via the one canonical renderer (src/phase-id.cts) so an undeliverable
@@ -2003,7 +2005,7 @@ function cmdCommit(ctx, message, files, raw, amend, noVerify, filesRemoved) {
             }
         }
         else if (branchingStrategy === 'milestone') {
-            const milestoneInfo = getMilestoneInfo(planningCwd);
+            const milestoneInfo = getMilestoneInfo(ctx);
             // #3216 review Finding 3: explicit scope gate instead of plain truthiness.
             // COMPLETE and TRUNCATED both carry a real `version` (ADR-3180 §7.2 rule
             // 6 — TRUNCATED means the version resolved but the milestone's NAME did
@@ -2751,7 +2753,7 @@ function cmdCommitToSubrepo(ctx, message, files, raw) {
     if (!message) {
         error('commit message required');
     }
-    const config = loadConfig(cwd);
+    const config = loadConfig(ctx);
     const subRepos = config['sub_repos'];
     if (!subRepos || subRepos.length === 0) {
         error('no sub_repos configured in .planning/config.json');
@@ -3218,14 +3220,15 @@ async function cmdWebsearch(query, options, raw) {
     }
 }
 function cmdProgressRender(cwd, format, raw) {
+    const rootCtx = (0, project_context_cjs_1.contextForRoot)(cwd);
     const phasesDir = planningPaths(cwd).phases;
-    const milestone = getMilestoneInfo(cwd).value;
+    const milestone = getMilestoneInfo(rootCtx).value;
     const phaseIdConvention = resolvePhaseIdConvention(cwd);
     const milestoneDisplay = phaseIdConvention === 'bracket'
-        ? renderBracketMilestoneDisplay(milestone?.version, loadConfig(cwd).project_code)
+        ? renderBracketMilestoneDisplay(milestone?.version, loadConfig(rootCtx).project_code)
         : null;
     const milestoneVersion = milestoneDisplay ?? milestone?.version ?? null;
-    const directoryContext = phaseDirectoryOptions(cwd);
+    const directoryContext = phaseDirectoryOptions(rootCtx);
     const phases = [];
     let totalPlans = 0;
     let totalSummaries = 0;
@@ -3239,7 +3242,7 @@ function cmdProgressRender(cwd, format, raw) {
         // directly with neither, which is why `query progress` listed 999.*
         // backlog directories as current-milestone phases (#3167).
         const { value: dirs, scope } = listMilestonePhaseDirs(phasesDir, {
-            cwd,
+            ctx: rootCtx,
             phaseIdConvention,
         });
         phaseScope = scope;
@@ -3344,6 +3347,7 @@ function cmdProgressRender(cwd, format, raw) {
  * Used by discuss-phase to surface relevant todos before scope-setting.
  */
 function cmdTodoMatchPhase(cwd, phase, raw) {
+    const rootCtx = (0, project_context_cjs_1.contextForRoot)(cwd);
     if (!phase) {
         error('phase required for todo match-phase');
     }
@@ -3376,7 +3380,7 @@ function cmdTodoMatchPhase(cwd, phase, raw) {
         return;
     }
     // Load phase goal/name from ROADMAP
-    const phaseInfo = getRoadmapPhaseInternal(cwd, phase);
+    const phaseInfo = getRoadmapPhaseInternal(rootCtx, phase);
     const phaseName = phaseInfo ? (phaseInfo['phase_name'] || '') : '';
     const phaseGoal = phaseInfo ? (phaseInfo['goal'] || '') : '';
     const phaseSection = phaseInfo ? (phaseInfo['section'] || '') : '';
@@ -3387,7 +3391,7 @@ function cmdTodoMatchPhase(cwd, phase, raw) {
         .map(w => w.replace(/[^a-z0-9]/g, ''))
         .filter(w => w.length > 2 && !stopWords.has(w)));
     // Find phase directory to get expected file paths
-    const phaseInfoDisk = findPhaseInternal(cwd, phase, undefined, phaseDirectoryOptions(cwd));
+    const phaseInfoDisk = findPhaseInternal(rootCtx, phase, undefined, phaseDirectoryOptions(rootCtx));
     const phasePlans = [];
     if (phaseInfoDisk && phaseInfoDisk['found']) {
         try {
@@ -3569,7 +3573,11 @@ function cmdScaffold(cwd, type, options, raw) {
     const padded = phase ? normalizePhaseName(phase) : '00';
     const today = clock_cjs_1.realClock.localToday();
     // Find phase directory
-    const phaseInfo = phase && type !== 'phase-dir' ? findPhaseInternal(cwd, phase, undefined, phaseDirectoryOptions(cwd)) : null;
+    let phaseInfo = null;
+    if (phase && type !== 'phase-dir') {
+        const rootCtx = (0, project_context_cjs_1.contextForRoot)(cwd);
+        phaseInfo = findPhaseInternal(rootCtx, phase, undefined, phaseDirectoryOptions(rootCtx));
+    }
     const phaseDir = phaseInfo ? node_path_1.default.join(cwd, phaseInfo['directory']) : null;
     if (phase && !phaseDir && type !== 'phase-dir') {
         error(`Phase ${phase} directory not found`);
@@ -3598,11 +3606,12 @@ function cmdScaffold(cwd, type, options, raw) {
             }
             const slug = generateSlugInternal(name);
             // #3287: apply project_code prefix to stay consistent with phase.add/phase.insert
-            const scaffoldConfig = phaseDirectoryOptions(cwd, undefined, '');
+            const rootCtx = (0, project_context_cjs_1.contextForRoot)(cwd);
+            const scaffoldConfig = phaseDirectoryOptions(rootCtx, undefined, '');
             const roadmapPath = node_path_1.default.join(planningDir(cwd), 'ROADMAP.md');
             const roadmap = scaffoldConfig.phaseNaming === 'custom' && node_fs_1.default.existsSync(roadmapPath)
                 ? node_fs_1.default.readFileSync(roadmapPath, 'utf8') : '';
-            const [{ dirPath }] = phaseLocatorMod.createPhaseDirectories(cwd, [{
+            const [{ dirPath }] = phaseLocatorMod.createPhaseDirectories(rootCtx, [{
                     id: phase, slug: slug || '',
                     directoryId: scaffoldConfig.phaseNaming === 'custom' && isCustomPhaseId(phase) ? phase : padded,
                 }], { ...scaffoldConfig, roadmap }, false);
@@ -3631,10 +3640,10 @@ function cmdStats(ctx, format, raw) {
     const roadmapPath = planningPaths(cwd).roadmap;
     const reqPath = planningPaths(cwd).requirements;
     const statePath = planningPaths(cwd).state;
-    const milestone = getMilestoneInfo(cwd).value;
+    const milestone = getMilestoneInfo(ctx).value;
     const phaseIdConvention = resolvePhaseIdConvention(cwd);
     const milestoneDisplay = phaseIdConvention === 'bracket'
-        ? renderBracketMilestoneDisplay(milestone?.version, loadConfig(cwd).project_code)
+        ? renderBracketMilestoneDisplay(milestone?.version, loadConfig(ctx).project_code)
         : null;
     const milestoneVersion = milestoneDisplay ?? milestone?.version ?? null;
     // Phase & plan stats (reuse progress pattern)
@@ -3713,7 +3722,7 @@ function cmdStats(ctx, format, raw) {
         // predicate when its heading set is empty, at which point every directory
         // on disk passed, backlog included (#3167).
         const { value: dirs, scope } = listMilestonePhaseDirs(phasesDir, {
-            cwd,
+            ctx,
             phaseIdConvention,
         });
         phaseScope = scope;
@@ -3910,7 +3919,7 @@ function cmdCheckCommit(ctx, raw) {
     (0, project_context_cjs_1.requireProjectContext)(ctx, 'cmdCheckCommit');
     // ADR-4908 §3: the staged-files probe runs git in worktreeRoot; config and the ignore check read the project.
     const cwd = ctx.worktreeRoot;
-    const config = loadConfig(ctx.projectRoot);
+    const config = loadConfig(ctx);
     // #5548: execGit scrubs the repo-location vars, but inside the pre-commit hook git sets them
     // (GIT_DIR/GIT_WORK_TREE of an explicit --git-dir commit, GIT_INDEX_FILE of a `-a` / `<path>`
     // commit) to name the repo being committed: hand them back or the guard finds no repo and allows.
@@ -3923,7 +3932,7 @@ function cmdCheckCommit(ctx, raw) {
         const files = stagedResult.stdout.split('\0').filter(Boolean);
         const planningFiles = files.filter(f => f.startsWith('.planning/'));
         if (planningFiles.length > 0) {
-            const policy = resolveCommitDocsPolicy(config, detectPhaseNumberFromFiles(planningFiles), () => isGitIgnored(ctx.projectRoot, '.planning', hookEnv));
+            const policy = resolveCommitDocsPolicy(config, detectPhaseNumberFromFiles(planningFiles), () => isGitIgnored(ctx, '.planning', hookEnv));
             if (!policy.resolved) {
                 error(`commit_docs is false but ${planningFiles.length} .planning/ file(s) are staged:\n` +
                     planningFiles.map(f => `  ${f}`).join('\n') +

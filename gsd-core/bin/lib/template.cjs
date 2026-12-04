@@ -30,6 +30,7 @@ const planningWorkspace = require("./planning-workspace.cjs");
 const { planningDir } = planningWorkspace;
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const frontmatter = require("./frontmatter.cjs");
+const project_context_cjs_1 = require("./project-context.cjs");
 const { reconstructFrontmatter } = frontmatter;
 // ─── cmdTemplateSelect ────────────────────────────────────────────────────────
 function cmdTemplateSelect(cwd, planPath, raw) {
@@ -74,13 +75,14 @@ function cmdTemplateSelect(cwd, planPath, raw) {
 }
 // ─── cmdTemplateFill ──────────────────────────────────────────────────────────
 function cmdTemplateFill(cwd, templateType, options, raw) {
+    const rootCtx = (0, project_context_cjs_1.contextForRoot)(cwd);
     if (!templateType) {
         error('template type required: summary, plan, or verification');
     }
     if (!options.phase) {
         error('--phase required');
     }
-    const phaseInfo = findPhaseInternal(cwd, options.phase, undefined, phaseDirectoryOptions(cwd));
+    const phaseInfo = findPhaseInternal(rootCtx, options.phase, undefined, phaseDirectoryOptions(rootCtx));
     if (!phaseInfo || !phaseInfo.found) {
         output({ error: 'Phase not found', phase: options.phase }, raw, undefined);
         return;
