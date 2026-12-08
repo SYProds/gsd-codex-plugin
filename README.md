@@ -7,9 +7,11 @@ It packages GSD's skills and compiled runtime for Git marketplace installs, adds
 ## Install
 
 ```bash
-codex plugin marketplace add yansigit/gsd-codex-plugin --ref main
+codex plugin marketplace add SYProds/gsd-codex-plugin --ref main
 codex plugin add gsd-codex-plugin@gsd-codex-community
 ```
+
+This repository moved from `yansigit/gsd-codex-plugin`; existing installs keep working through GitHub's redirect.
 
 The plugin is local: its MCP server runs with Node.js and only operates on project paths supplied to its tools. State-changing MCP calls additionally require the project to be inside a workspace root supplied by the client or `GSD_ALLOWED_ROOTS`; read-only status tools remain available without that authorization. No npm or bunx installation is required at runtime.
 
