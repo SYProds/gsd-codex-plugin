@@ -13,7 +13,7 @@ jobs:
   generate:
     permissions:
       contents: read
-    runs-on: ubuntu-latest
+    runs-on: ${{ (vars.SYPRODS_CI == 'hosted' || github.event.pull_request.head.repo.fork) && 'ubuntu-latest' || 'syprods-local' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -48,7 +48,7 @@ jobs:
     needs: generate
     permissions:
       contents: write
-    runs-on: ubuntu-latest
+    runs-on: ${{ (vars.SYPRODS_CI == 'hosted' || github.event.pull_request.head.repo.fork) && 'ubuntu-latest' || 'syprods-local' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
